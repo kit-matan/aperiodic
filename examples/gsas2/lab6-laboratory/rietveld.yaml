@@ -1,0 +1,30 @@
+title: LaB6, the certified cell, the profile of the lines
+patterns:
+- file: LaB6_Jan2018.raw
+  format: raw
+  radiation: xray
+  wavelength: [1.5405929, 1.5444274]
+  ratio: 0.5
+  profile:
+    U: 0.005681533
+    V: -0.008269168
+    W: 0.006539227
+    X: 0.027842895
+    Y: 0.005378647
+    SHL: 0.002
+  limits: [20, 150]
+  background: 6
+  radius: 217.5
+  displacement: 0.0
+phases:
+- name: LaB6
+  cell: [4.15689, 4.15689, 4.15689, 90, 90, 90]
+  symmetry: P m -3 m
+  lebail: true
+refine:
+  free:
+  - ['b[0-9]*', displacement]
+  - ['b[0-9]*', displacement, 'LaB6:a']
+  - ['b[0-9]*', displacement, 'LaB6:a']
+  - ['b[0-9]*', displacement, 'LaB6:a', ratio]
+  - ['b[0-9]*', displacement, 'LaB6:a', ratio, U, V, W, X, Y]

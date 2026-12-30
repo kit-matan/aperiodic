@@ -1,0 +1,34 @@
+title: 105870-pe-GaPO4_ed
+phases:
+- name: GaPO4
+  cell: [4.900632, 4.900632, 11.048085, 90.0, 90.0, 120.0]
+  symmetry: P 31 2 1
+  atoms:
+  - {label: Ga1, element: Ga, x: [0.457022, 0.0, 0.3333], U: 0.005701, occ: 1.0}
+  - {label: P1, element: P, x: [0.455279, 0.0, 0.8333], U: 0.006864, occ: 1.0}
+  - {label: O1, element: O, x: [0.416131, 0.312158, 0.390855], U: 0.013466, occ: 1.0}
+  - {label: O2, element: O, x: [0.406003, 0.271356, 0.8775], U: 0.007855, occ: 1.0}
+patterns:
+- file: 105870-pe-GaPO4_ed.gsas
+  radiation: xray
+  wavelength: 0.1722
+  zero: 0.000568
+  polarization: 0.052631578947368474
+  profile:
+    U: 0.007501737853989731
+    V: 0.0017469915183509525
+    W: 0.004087749547101888
+    X: 0.0193242
+    Y: 0.00122605
+    SHL: 0.002
+  background: 6
+  phases:
+    GaPO4:
+      X: 0.01
+      Y: 0.057
+  limits: [2.0, 25.0]
+refine:
+  free:
+  - ['b[0-9]*', 'GaPO4:scale']
+  - ['b[0-9]*', 'GaPO4:scale', 'GaPO4:a', 'GaPO4:c', 'GaPO4:X', 'GaPO4:Y']
+  - ['b[0-9]*', 'GaPO4:scale', 'GaPO4:a', 'GaPO4:c', 'GaPO4:X', 'GaPO4:Y', 'GaPO4:*.[xyz]', 'GaPO4:*.Uiso']

@@ -1,0 +1,53 @@
+title: PrSrMnO3
+phases:
+- name: PrSrMnO3
+  cell: [7.5075959, 7.8309952, 7.6837469, 90.0, 90.0, 90.0]
+  symmetry: ['x,y,z,+1', '-x,-y,z,+1', '-x,y,z,+1', 'x,-y,z,+1', 'x,y+1/2,z+1/2,+1', '-x,-y+1/2,z+1/2,+1', 'x+1/2,-y,-z+1/2,+1',
+    'x+1/2,-y+1/2,-z,+1', 'x,-y,-z,-1', '-x+1/2,y,-z+1/2,+1', '-x+1/2,y+1/2,-z,+1', '-x,y,-z,-1', '-x+1/2,-y,-z+1/2,+1',
+    '-x+1/2,-y+1/2,-z,+1', '-x,-y,-z,-1', 'x+1/2,y,-z+1/2,+1', 'x+1/2,y+1/2,-z,+1', 'x,y,-z,-1', '-x,y+1/2,z+1/2,+1',
+    'x,-y+1/2,z+1/2,+1', 'x+1/2,y,z+1/2,-1', 'x+1/2,y+1/2,z,-1', '-x+1/2,-y,z+1/2,-1', '-x+1/2,-y+1/2,z,-1', 'x,-y+1/2,-z+1/2,-1',
+    '-x,y+1/2,-z+1/2,-1', '-x,-y+1/2,-z+1/2,-1', 'x,y+1/2,-z+1/2,-1', '-x+1/2,y,z+1/2,-1', '-x+1/2,y+1/2,z,-1',
+    'x+1/2,-y,z+1/2,-1', 'x+1/2,-y+1/2,z,-1']
+  atoms:
+  - {label: Pr_1, element: Pr, x: [0.0, 0.2506, 0.0], U: 0.005, occ: 0.5}
+  - {label: Sr_1, element: Sr, x: [0.0, 0.2506, 0.0], U: 0.005, occ: 0.5}
+  - {label: Mn_1, element: Mn, x: [0.25, 0.0, 0.25], U: 0.005, occ: 1.0, ion: Mn3+, g: 2.0, moment: [0.0, 3.2293627,
+      0.0]}
+  - {label: O1_1, element: O, x: [0.213, 0.0, 0.0], U: 0.005, occ: 1.0}
+  - {label: O2_1, element: O, x: [0.0, 0.0, 0.2884], U: 0.005, occ: 1.0}
+  - {label: O3_1, element: O, x: [0.25, 0.25, 0.25], U: 0.005, occ: 1.0}
+patterns:
+- file: PrSrMnO3.xy
+  format: xy
+  radiation: neutron
+  wavelength: 1.227
+  zero: 0.0
+  profile:
+    U: 0.114309338
+    V: -0.10133351
+    W: 0.058951043
+    X: 0.0
+    Y: 0.0
+    SHL: 0.08
+  limits: [6.0, 123.5]
+  background: [17.3591645, -0.5352348, 2.6101708, -0.8188724, 0.4675061, -0.5019142]
+  phases:
+    PrSrMnO3:
+      scale: 0.0001075775811
+      X: 0.0070302
+      Y: 0.0572958
+  offset: [1.1828598, -0.0829273]
+  radius: 1000.0
+refine:
+  free:
+  - ['b[0-9]*', 'PrSrMnO3:scale']
+  - [offset_x, offset_y, 'PrSrMnO3:a', 'PrSrMnO3:b', 'PrSrMnO3:c']
+  - ['PrSrMnO3:Mn_1.m*']
+  - [U, V, W, SHL, 'PrSrMnO3:X', 'PrSrMnO3:Y']
+  - ['PrSrMnO3:Pr_1.x', 'PrSrMnO3:Pr_1.y', 'PrSrMnO3:Pr_1.z', 'PrSrMnO3:Pr_1.Uiso', 'PrSrMnO3:Mn_1.x', 'PrSrMnO3:Mn_1.y',
+    'PrSrMnO3:Mn_1.z', 'PrSrMnO3:Mn_1.Uiso', 'PrSrMnO3:O1_1.x', 'PrSrMnO3:O1_1.y', 'PrSrMnO3:O1_1.z', 'PrSrMnO3:O1_1.Uiso',
+    'PrSrMnO3:O2_1.x', 'PrSrMnO3:O2_1.y', 'PrSrMnO3:O2_1.z', 'PrSrMnO3:O2_1.Uiso', 'PrSrMnO3:O3_1.x', 'PrSrMnO3:O3_1.y',
+    'PrSrMnO3:O3_1.z', 'PrSrMnO3:O3_1.Uiso']
+  links:
+  - target: PrSrMnO3:Sr_1.Uiso
+    source: PrSrMnO3:Pr_1.Uiso

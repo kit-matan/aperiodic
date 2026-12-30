@@ -1,0 +1,14 @@
+vary: load
+unit: MPa
+files: '*.gda'
+table:
+  file: loads.txt
+  value: 8
+starts: line.yaml
+plot: [line10.x]
+formulas:
+  strain: (line10.x - 33937) / 33937
+fits:
+- y: strain
+  function: m*load + n
+output: out

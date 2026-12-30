@@ -1,0 +1,206 @@
+patterns:
+- background: [275.5855719, -10.157077, 23.5127786, -20.4359451, 8.326003, -17.6839178]
+  background_peaks:
+  - [5.1619358, 970.75459, -1965.0775, 2.5590876]
+  displacement: -0.0049165
+  file: sucrose.xy
+  format: xy
+  limits: [2.0, 24.0]
+  phases:
+    sucrose:
+      scale: 8.144538039e-05
+      X: 0.0018326
+      Y: 0.0
+      strain:
+        st400: 7.6687826e-07
+        st301: 1.0557878e-06
+        st220: 9.3500754e-07
+        st202: 1.3613902e-06
+        st121: -1.6876145e-07
+        st103: 7.0399466e-07
+        st040: 1.5149459e-07
+        st022: 2.0512578e-07
+        st004: 3.1041353e-07
+      eta: 1.0
+  polarization: 0.01010101010101011
+  profile:
+    U: 0.003912825
+    V: -0.000573347
+    W: 2.9586e-05
+    X: 0.0
+    Y: 0.0
+    SHL: 0.002
+  radiation: xray
+  radius: 1000
+  wavelength: 0.413259
+  zero: 0.0
+phases:
+- name: sucrose
+  cell: [7.7155309, 8.6641381, 10.809914, 90.0, 102.9833139, 90.0]
+  symmetry: ['x1,x2,x3', '-x1,x2+1/2,-x3']
+  atoms:
+  - {label: O1, element: O, x: [0.6783876, 0.6681765, 0.2864933], U: 0.0051549, occ: 1.0}
+  - {label: O2, element: O, x: [0.6289431, 0.3671749, 0.1198314], U: 0.0058519, occ: 1.0}
+  - {label: O3, element: O, x: [0.2506059, 0.3252539, 0.2713025], U: 0.0050815, occ: 1.0}
+  - {label: O4, element: O, x: [0.380575, 0.525793, 0.4749169], U: 0.0090097, occ: 1.0}
+  - {label: O5, element: O, x: [0.6077084, 0.4126322, 0.3283474], U: -0.0001441, occ: 1.0}
+  - {label: O6, element: O, x: [0.7129453, 0.2176108, 0.9148386], U: 0.006663, occ: 1.0}
+  - {label: O7, element: O, x: [0.3544812, 0.4445849, 0.8467106], U: 0.0092565, occ: 1.0}
+  - {label: O8, element: O, x: [0.956161, 0.5246661, 0.1735004], U: 0.0186468, occ: 1.0}
+  - {label: O9, element: O, x: [0.2916745, 0.0103035, 0.1902877], U: 0.0084781, occ: 1.0}
+  - {label: O10, element: O, x: [0.910517, 0.1692056, 0.4752673], U: 0.0047144, occ: 1.0}
+  - {label: O11, element: O, x: [0.7968506, 0.44691, 0.5766993], U: 0.0080762, occ: 1.0}
+  - {label: C1, element: C, x: [0.5471907, 0.0902038, 0.1177954], U: 0.0099012, occ: 1.0}
+  - {label: C2, element: C, x: [0.949029, 0.683923, 0.2089122], U: 0.0098452, occ: 1.0}
+  - {label: C3, element: C, x: [0.1842133, 0.6934054, 0.9584963], U: 0.007727, occ: 1.0}
+  - {label: C4, element: C, x: [0.6358588, 0.5725897, 0.3794414], U: 0.00957, occ: 1.0}
+  - {label: C5, element: C, x: [0.0545682, 0.1012811, 0.5681149], U: 0.0041955, occ: 1.0}
+  - {label: C6, element: C, x: [0.2909213, 0.7122248, 0.8587671], U: 0.0157154, occ: 1.0}
+  - {label: C7, element: C, x: [0.3576058, 0.2881391, 0.1841511], U: 0.0094002, occ: 1.0}
+  - {label: C8, element: C, x: [0.2138082, 0.0716719, 0.5055174], U: 0.0038705, occ: 1.0}
+  - {label: C9, element: C, x: [0.8695059, 0.7002241, 0.3201166], U: 0.0092024, occ: 1.0}
+  - {label: C10, element: C, x: [0.4417639, 0.1224476, 0.220255], U: 0.0080344, occ: 1.0}
+  - {label: C11, element: C, x: [0.544663, 0.1317252, 0.602926], U: 0.0187891, occ: 1.0}
+  - {label: C12, element: C, x: [0.484933, 0.9104336, 0.8009631], U: 0.0043833, occ: 1.0}
+  - {label: HO3, element: H, x: [0.1737688, 0.3891321, 0.2385298], U: 0.0076223, occ: 1.0}
+  - {label: HO4, element: H, x: [0.3319882, 0.4528831, 0.4305393], U: 0.0135145, occ: 1.0}
+  - {label: HO6, element: H, x: [0.6858337, 0.3102173, 0.9049575], U: 0.0099945, occ: 1.0}
+  - {label: HO7, element: H, x: [0.3916981, 0.3779819, 0.9014199], U: 0.0138848, occ: 1.0}
+  - {label: HO8, element: H, x: [0.9004431, 0.5129954, 0.0989442], U: 0.0279702, occ: 1.0}
+  - {label: HO9, element: H, x: [0.2705132, -0.0231222, 0.257329], U: 0.0127171, occ: 1.0}
+  - {label: HO10, element: H, x: [0.8150827, 0.1288254, 0.4809957], U: 0.0070716, occ: 1.0}
+  - {label: HO11, element: H, x: [0.8150361, 0.3667462, 0.5395257], U: 0.0121142, occ: 1.0}
+  - {label: HC1, element: H, x: [0.4741893, 0.0908807, 0.0309849], U: 0.0118814, occ: 1.0}
+  - {label: HC2A, element: H, x: [0.8790429, 0.7416695, 0.138188], U: 0.0118143, occ: 1.0}
+  - {label: HC2B, element: H, x: [1.0682985, 0.7266115, 0.2285392], U: 0.0118143, occ: 1.0}
+  - {label: HC3A, element: H, x: [0.0845051, 0.7644433, 0.9414542], U: 0.0092724, occ: 1.0}
+  - {label: HC3B, element: H, x: [0.1319805, 0.5910646, 0.9521008], U: 0.0092724, occ: 1.0}
+  - {label: HC5, element: H, x: [0.015076, 0.0030816, 0.5974136], U: 0.0050346, occ: 1.0}
+  - {label: HC6, element: H, x: [0.2157551, 0.7024768, 0.7730609], U: 0.0188585, occ: 1.0}
+  - {label: HC7, element: H, x: [0.2857869, 0.2883415, 0.096979], U: 0.0112802, occ: 1.0}
+  - {label: HC8, element: H, x: [0.2270371, 0.1643313, 0.4564662], U: 0.0046447, occ: 1.0}
+  - {label: HC9, element: H, x: [0.8845725, 0.8079675, 0.3480588], U: 0.0110429, occ: 1.0}
+  - {label: HC10, element: H, x: [0.5129964, 0.1149477, 0.3073626], U: 0.0096412, occ: 1.0}
+  - {label: HC11A, element: H, x: [0.5293707, 0.2324059, 0.5626977], U: 0.0225469, occ: 1.0}
+  - {label: HC11B, element: H, x: [0.6257124, 0.1422505, 0.6852278], U: 0.0225469, occ: 1.0}
+  - {label: HC12, element: H, x: [0.5343781, 1.0129992, 0.8255746], U: 0.00526, occ: 1.0}
+  riding:
+  - atoms: [HO3]
+    'on': O3
+    shape: tetrahedral
+    distance: 0.83
+    U: 1.5
+    neighbours: [C7]
+  - atoms: [HO4]
+    'on': O4
+    shape: tetrahedral
+    distance: 0.83
+    U: 1.5
+    neighbours: [C11 2_656]
+  - atoms: [HO6]
+    'on': O6
+    shape: tetrahedral
+    distance: 0.83
+    U: 1.5
+    neighbours: [C3 2_647]
+  - atoms: [HO7]
+    'on': O7
+    shape: tetrahedral
+    distance: 0.83
+    U: 1.5
+    neighbours: [C1 2_656]
+  - atoms: [HO8]
+    'on': O8
+    shape: tetrahedral
+    distance: 0.83
+    U: 1.5
+    neighbours: [C2]
+  - atoms: [HO9]
+    'on': O9
+    shape: tetrahedral
+    distance: 0.83
+    U: 1.5
+    neighbours: [C10]
+  - atoms: [HO10]
+    'on': O10
+    shape: tetrahedral
+    distance: 0.83
+    U: 1.5
+    neighbours: [C5 1_655]
+  - atoms: [HO11]
+    'on': O11
+    shape: tetrahedral
+    distance: 0.83
+    U: 1.5
+    neighbours: [C8 2_656]
+  - atoms: [HC1]
+    'on': C1
+    shape: tetrahedral
+    distance: 0.98
+    U: 1.2
+    neighbours: [O7 2_646, C6 2_646, C10]
+  - atoms: [HC2A, HC2B]
+    'on': C2
+    shape: tetrahedral
+    distance: 0.97
+    U: 1.2
+    neighbours: [O8, C9]
+  - atoms: [HC3A, HC3B]
+    'on': C3
+    shape: tetrahedral
+    distance: 0.97
+    U: 1.2
+    neighbours: [O6 2_657, C6]
+  - atoms: [HC5]
+    'on': C5
+    shape: tetrahedral
+    distance: 0.98
+    U: 1.2
+    neighbours: [O10 1_455, C9 2_646, C8]
+  - atoms: [HC6]
+    'on': C6
+    shape: tetrahedral
+    distance: 0.98
+    U: 1.2
+    neighbours: [O2 2_656, C3, C1 2_656]
+  - atoms: [HC7]
+    'on': C7
+    shape: tetrahedral
+    distance: 0.98
+    U: 1.2
+    neighbours: [O3, C10, C12 2_646]
+  - atoms: [HC8]
+    'on': C8
+    shape: tetrahedral
+    distance: 0.98
+    U: 1.2
+    neighbours: [O11 2_646, C4 2_646, C5]
+  - atoms: [HC9]
+    'on': C9
+    shape: tetrahedral
+    distance: 0.98
+    U: 1.2
+    neighbours: [O1, C5 2_656, C2]
+  - atoms: [HC10]
+    'on': C10
+    shape: tetrahedral
+    distance: 0.98
+    U: 1.2
+    neighbours: [O9, C7, C1]
+  - atoms: [HC11A, HC11B]
+    'on': C11
+    shape: tetrahedral
+    distance: 0.97
+    U: 1.2
+    neighbours: [O4 2_646, C4 2_646]
+  - atoms: [HC12]
+    'on': C12
+    shape: tetrahedral
+    distance: 0.98
+    U: 1.2
+    neighbours: [O2 2_656, O5 2_656, C7 2_656]
+refine:
+  free:
+  - [peak0_*, displacement, U, V, W, 'sucrose:[abc]', 'sucrose:beta', 'sucrose:X', 'sucrose:st*', 'sucrose:*.Uiso',
+    'sucrose:scale', 'b[0-9]*', 'sucrose:*.x', 'sucrose:*.y', 'sucrose:*.z', Y, SHL, zero]
+title: start

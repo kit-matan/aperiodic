@@ -1,0 +1,30 @@
+title: alumina powder
+file: alumina.dat
+limits: [0.0002, 0.6]
+errors: 2
+wavelength: 1.2418
+substances:
+  alumina:
+    formula: Al2O3
+    density: 3.99
+  water:
+    sld: 9.47
+matrix: water
+background: 0.12
+components:
+  large:
+    of: alumina
+    volume: 0.004
+    radius: 700
+    width: 0.35
+  small:
+    of: alumina
+    volume: 0.0002
+    radius: 75
+    width: 0.35
+  clumps:
+    type: porod
+    porod: 0.0001
+    power: 3.25
+    cutoff: 1300
+free: [background, '*:volume', '*:radius', 'clumps:*']

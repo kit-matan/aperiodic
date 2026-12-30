@@ -1,0 +1,39 @@
+title: sub
+phases:
+- name: STO_Parent
+  cell: [3.899, 3.899, 3.899, 90.0, 90.0, 90.0]
+  symmetry: ['x,y,z', '-y,x,z', '-x,-y,z', 'y,-x,z', 'x,-z,y', 'x,-y,-z', 'x,z,-y', 'z,y,-x', '-x,y,-z', '-z,y,x',
+    'z,x,y', 'y,z,x', '-y,-z,x', 'z,-x,-y', '-y,z,-x', '-z,-x,y', '-z,x,-y', 'y,-z,-x', 'y,x,-z', '-y,-x,-z', '-x,z,y',
+    '-x,-z,-y', 'z,-y,x', '-z,-y,-x', '-x,-y,-z', 'y,-x,-z', 'x,y,-z', '-y,x,-z', '-x,z,-y', '-x,y,z', '-x,-z,y',
+    '-z,-y,x', 'x,-y,z', 'z,-y,-x', '-z,-x,-y', '-y,-z,-x', 'y,z,-x', '-z,x,y', 'y,-z,x', 'z,x,-y', 'z,-x,y', '-y,z,x',
+    '-y,-x,z', 'y,x,z', 'x,-z,-y', 'x,z,y', '-z,y,-x', 'z,y,x']
+  atoms:
+  - {label: sr, element: Sr, x: [0.5, 0.5, 0.5], U: 0.01, occ: 1.0}
+  - {label: ti, element: Ti, x: [0.0, 0.0, 0.0], U: 0.01, occ: 1.0}
+  - {label: o, element: O, x: [0.5, 0.0, 0.0], U: 0.01, occ: 1.0}
+patterns:
+- file: srtio3.xy
+  radiation: neutron
+  two_theta: 90.0
+  zero: 0.0
+  gsas_shape: true
+  profile:
+    difC: 22583.929270280536
+    difB: 5.3599226472337405
+    alpha1: 0.19637459518597117
+    beta0: 0.002606568983582579
+    beta1: -0.07551370867534292
+    betaq: 0.1307895343792446
+    sig0: 223.89502267695218
+    sig1: -150.877831643885
+    sig2: 74.40379758682252
+    sigd: -115.671
+    gam1: 0.0
+  background: 6
+  phases:
+    STO_Parent:
+      X: 2.2583929270280536
+      Y: 22.583929270280535
+refine:
+  free:
+  - ['b[0-9]*', 'STO_Parent:scale']

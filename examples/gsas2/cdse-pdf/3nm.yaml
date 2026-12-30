@@ -1,0 +1,21 @@
+title: CdSe
+phases:
+- name: C
+  cell: [4.3, 4.3, 7.01, 90, 90, 120]
+  symmetry: P 63 m c
+  atoms:
+  - {label: Cd, element: Cd, x: [0.3333333333333333, 0.6666666666666666, 0], U: 0.005}
+  - {label: Se, element: Se, x: [0.3333333333333333, 0.6666666666666666, 0.375], U: 0.005}
+patterns:
+- pairs: true
+  file: CdSe-3nm.gr
+  radiation: xray
+  qdamp: 0.049326
+  limits: [1.7, 45.0]
+  phases:
+    C:
+      delta2: 1.0
+      diameter: 25.0
+  qmax: 20
+refine:
+  free: ['C:scale', 'C:a', 'C:c', 'C:Se.z', 'C:*.U*', 'C:delta2', 'C:diameter']

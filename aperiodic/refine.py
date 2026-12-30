@@ -532,6 +532,9 @@ class LeastSquares:
         for cycle in range(1, cycles + 1):
             w = self._weights(Ic)
             chi2 = float((w * (self.y - Ic) ** 2).sum())
+            if not np.isfinite(chi2):
+                raise ValueError("the calculated values are not finite numbers: look at the starting "
+                                 "values, and leave out the ends of the pattern (limits)")
             N, g = kernels.normal_equations(D, w, self.y - Ic)
             held, tight = self.restraints(), 0.0
             if held:         # an esd is absolute, so it must not shrink with the misfit's scale

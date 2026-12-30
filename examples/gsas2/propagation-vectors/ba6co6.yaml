@@ -1,0 +1,40 @@
+title: Ba6Co6
+phases:
+- name: I
+  cell: [5.6487, 5.6487, 14.4658, 90.0, 90.0, 120.0]
+  symmetry: ['x,y,z', '-y,x-y,z', '-x+y,-x,z', 'x,y,-z', '-y,x-y,-z', '-x+y,-x,-z', '-y,-x,z', '-x+y,y,z', 'x,x-y,z',
+    '-y,-x,-z', '-x+y,y,-z', 'x,x-y,-z', 'x,y,z', '-y,x-y,z', '-x+y,-x,z', 'x,y,-z', '-y,x-y,-z', '-x+y,-x,-z',
+    '-y,-x,z', '-x+y,y,z', 'x,x-y,z', '-y,-x,-z', '-x+y,y,-z', 'x,x-y,-z']
+  atoms:
+  - {label: Ba1, element: Ba, x: [0.0, 0.0, 0.2048], U: 0.0287, occ: 1.0}
+  - {label: Ba2, element: Ba, x: [0.666667, 0.333333, 0.3573], U: 0.0287, occ: 1.0}
+  - {label: Ba3, element: Ba, x: [0.333333, 0.666667, 0.0], U: 0.0287, occ: 1.0}
+  - {label: Ba4, element: Ba, x: [0.0, 0.0, 0.5], U: 0.0287, occ: 1.0}
+  - {label: Co1, element: Co, x: [0.333333, 0.666667, 0.2398], U: 0.0287, occ: 1.0}
+  - {label: Co2, element: Co, x: [0.333333, 0.666667, 0.4162], U: 0.0287, occ: 1.0}
+  - {label: Co3, element: Co, x: [0.666667, 0.333333, 0.1214], U: 0.0287, occ: 1.0}
+  - {label: Cl1, element: Cl, x: [0.0, 0.0, 0.0], U: 0.0287, occ: 1.0}
+  - {label: O1, element: O, x: [0.1877, -0.1877, 0.3343], U: 0.0287, occ: 1.0}
+  - {label: O2, element: O, x: [0.4949, -0.4949, 0.1674], U: 0.0287, occ: 1.0}
+  - {label: O3, element: O, x: [0.4861, -0.4861, 0.5], U: 0.0287, occ: 1.0}
+  - {label: O4, element: O, x: [0.6994, -0.6994, 0.0], U: 0.0287, occ: 0.25}
+patterns:
+- file: Ba6Co6.xye
+  radiation: neutron
+  wavelength: 2.394
+  zero: 0.0
+  profile:
+    U: 0.04255369170893616
+    V: -0.08944371217945535
+    W: 0.07702251470382113
+    X: 0.047580000000000004
+    Y: 0.02503
+    SHL: 0.002
+  background: 6
+  phases:
+    I:
+      X: 0.01371660961543191
+      Y: 0.057295779513082325
+refine:
+  free:
+  - ['b[0-9]*', 'I:scale']

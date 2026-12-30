@@ -1,0 +1,44 @@
+patterns:
+- background: [233.3747117, 43.0715641, 15.254096, -44.8182063, 25.6720075, -34.9737711]
+  background_peaks:
+  - [5.1621209, 2164.7383, -404.63292, 3.9021994]
+  displacement: -0.0042187
+  file: sucrose.xy
+  format: xy
+  limits: [2.0, 24.0]
+  phases:
+    sucrose:
+      X: 0.0018692
+      Y: 0.0
+      strain:
+        st400: 7.4367259e-07
+        st301: 8.9101993e-07
+        st220: 1.0419209e-06
+        st202: 1.2855377e-06
+        st121: -2.4657562e-07
+        st103: 5.6618531e-07
+        st040: 2.4369205e-07
+        st022: 1.9024565e-07
+        st004: 2.2397288e-07
+      eta: 1.0
+  polarization: 0.01010101010101011
+  profile:
+    U: 0.003537495
+    V: -0.00052918
+    W: 2.8258e-05
+    X: 0.0
+    Y: 0.0
+    SHL: 0.002
+  radiation: xray
+  radius: 1000
+  wavelength: 0.413259
+  zero: 0.0
+phases:
+- cell: [7.7154273, 8.6640512, 10.8097555, 90.0, 102.9832969, 90.0]
+  lebail: true
+  name: sucrose
+  symmetry: P 21
+refine:
+  free:
+  - ['b[0-9]*', peak0_*, displacement, U, V, W, 'sucrose:[abc]', 'sucrose:beta', 'sucrose:X', 'sucrose:st*']
+title: start

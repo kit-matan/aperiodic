@@ -1,0 +1,22 @@
+limits: [0.0034, 1]
+wavelength: 1.5428
+substances:
+  silica:
+    formula: SiO2
+    density: 2.65
+  water:
+    formula: H2O
+    density: 1.0
+matrix: water
+background: 0.30563602
+components:
+  silica:
+    of: silica
+    volume: 0.040847981
+    radius: 142.71124
+    width: 0.097802546
+    packing: hard
+    packed: 0.19109002
+    contact: 196.62251
+free: [background, 'silica:*']
+file: S42_Ludox4_10pct.dat

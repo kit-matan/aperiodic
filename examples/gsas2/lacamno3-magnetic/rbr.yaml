@@ -1,0 +1,83 @@
+title: LaCaMnO3 rbr
+phases:
+- name: La0.8Ca0.2MnO3_at_50
+  cell: [5.482650047159783, 5.466822206056965, 7.724872647159756, 90.0, 90.0, 90.0]
+  symmetry: P b n m
+  atoms:
+  - {label: La, element: La, x: [-0.005558170820844124, 0.017483682368028098, 0.25], U: 0.00595755167083157, occ: 0.785}
+  - {label: Mn, element: Mn3+, x: [0.5, 0.0, 0.0], U: 0.002910512704770349, occ: 1.0}
+  - {label: O1, element: O, x: [0.06263828064488206, 0.4910616162449442, 0.25], U: 0.0059379648830875445, occ: 1.0}
+  - {label: O2, element: O, x: [0.724268813337158, 0.2762487980712511, 0.03376225862166281], U: 0.0071384263482202805,
+    occ: 1.0}
+  - {label: Ca, element: Ca, x: [-0.008205699781599535, 0.04893672526110549, 0.25], U: -0.006783082593903972, occ: 0.215}
+- name: La0.8Ca0.2MnO3_at_50_mag
+  cell: [5.482650047159783, 5.466822206056965, 7.724872647159756, 90.0, 90.0, 90.0]
+  symmetry: ['x,y,z,1', '-x+1/2,y+1/2,z,-1', 'x+1/2,-y+1/2,z+1/2,1', '-x,-y,z+1/2,-1', '-x,-y,-z,1', 'x+1/2,-y+1/2,-z,-1',
+    '-x+1/2,y+1/2,-z+1/2,1', 'x,y,-z+1/2,-1']
+  atoms:
+  - {label: Mn, element: Mn3+, x: [0.5, 0.0, 0.0], U: 0.002910512704770349, occ: 1.0, ion: Mn3, moment: [-0.3727172281245997,
+      3.2216206630979665, -0.30818578561562565], nuclear: false}
+patterns:
+- file: ca_rbr.xy
+  format: xy
+  radiation: neutron
+  wavelength: 1.5403
+  zero: 0.0004
+  profile:
+    U: 0.1329179033441751
+    V: -0.16535719139438054
+    W: 0.1002568081961905
+    X: 0.0
+    Y: 0.0
+    SHL: 0.002
+  limits: [9.352924168699257, 157.5]
+  offset: [-0.3562390596472394, 0.016222494253811018]
+  radius: 650.0
+  background: [156.82724581775466, -0.21123497800515878, 27.703197213569442, -3.161601558748687, 6.559686034384529,
+    3.0897772963031245]
+  phases:
+    La0.8Ca0.2MnO3_at_50:
+      X: 0.00882526891840007
+      Y: 0.057295779513082325
+      scale: 0.005947537814956482
+    La0.8Ca0.2MnO3_at_50_mag:
+      X: 0.00882526891840007
+      Y: 0.057295779513082325
+      scale: 0.005947537814956482
+refine:
+  free:
+  - ['b[0-9]*', 'La0.8Ca0.2MnO3_at_50:scale']
+  - [offset_x, offset_y]
+  - ['La0.8Ca0.2MnO3_at_50:a', 'La0.8Ca0.2MnO3_at_50:b', 'La0.8Ca0.2MnO3_at_50:c', 'La0.8Ca0.2MnO3_at_50:alpha',
+    'La0.8Ca0.2MnO3_at_50:beta', 'La0.8Ca0.2MnO3_at_50:gamma', 'La0.8Ca0.2MnO3_at_50_mag:a', 'La0.8Ca0.2MnO3_at_50_mag:b',
+    'La0.8Ca0.2MnO3_at_50_mag:c', 'La0.8Ca0.2MnO3_at_50_mag:alpha', 'La0.8Ca0.2MnO3_at_50_mag:beta', 'La0.8Ca0.2MnO3_at_50_mag:gamma',
+    'La0.8Ca0.2MnO3_at_50:La.x', 'La0.8Ca0.2MnO3_at_50:La.y', 'La0.8Ca0.2MnO3_at_50:La.z', 'La0.8Ca0.2MnO3_at_50:La.Uiso',
+    'La0.8Ca0.2MnO3_at_50:Mn.x', 'La0.8Ca0.2MnO3_at_50:Mn.y', 'La0.8Ca0.2MnO3_at_50:Mn.z', 'La0.8Ca0.2MnO3_at_50:Mn.Uiso',
+    'La0.8Ca0.2MnO3_at_50:O1.x', 'La0.8Ca0.2MnO3_at_50:O1.y', 'La0.8Ca0.2MnO3_at_50:O1.z', 'La0.8Ca0.2MnO3_at_50:O1.Uiso',
+    'La0.8Ca0.2MnO3_at_50:O2.x', 'La0.8Ca0.2MnO3_at_50:O2.y', 'La0.8Ca0.2MnO3_at_50:O2.z', 'La0.8Ca0.2MnO3_at_50:O2.Uiso',
+    'La0.8Ca0.2MnO3_at_50:Ca.x', 'La0.8Ca0.2MnO3_at_50:Ca.y', 'La0.8Ca0.2MnO3_at_50:Ca.z', 'La0.8Ca0.2MnO3_at_50:Ca.Uiso',
+    'La0.8Ca0.2MnO3_at_50_mag:Mn.Uiso', 'La0.8Ca0.2MnO3_at_50_mag:Mn.mx', 'La0.8Ca0.2MnO3_at_50_mag:Mn.my', 'La0.8Ca0.2MnO3_at_50_mag:Mn.mz']
+  links:
+  - target: La0.8Ca0.2MnO3_at_50_mag:scale
+    source: La0.8Ca0.2MnO3_at_50:scale
+    factor: 1.0
+  - target: La0.8Ca0.2MnO3_at_50_mag:X
+    source: La0.8Ca0.2MnO3_at_50:X
+  - target: La0.8Ca0.2MnO3_at_50_mag:Y
+    source: La0.8Ca0.2MnO3_at_50:Y
+  - target: La0.8Ca0.2MnO3_at_50:Mn.occ
+    source: La0.8Ca0.2MnO3_at_50_mag:Mn.occ
+  - target: La0.8Ca0.2MnO3_at_50:Mn.Uiso
+    source: La0.8Ca0.2MnO3_at_50_mag:Mn.Uiso
+  - target: La0.8Ca0.2MnO3_at_50_mag:a
+    source: La0.8Ca0.2MnO3_at_50:a
+  - target: La0.8Ca0.2MnO3_at_50_mag:b
+    source: La0.8Ca0.2MnO3_at_50:b
+  - target: La0.8Ca0.2MnO3_at_50_mag:c
+    source: La0.8Ca0.2MnO3_at_50:c
+  - target: La0.8Ca0.2MnO3_at_50_mag:alpha
+    source: La0.8Ca0.2MnO3_at_50:alpha
+  - target: La0.8Ca0.2MnO3_at_50_mag:beta
+    source: La0.8Ca0.2MnO3_at_50:beta
+  - target: La0.8Ca0.2MnO3_at_50_mag:gamma
+    source: La0.8Ca0.2MnO3_at_50:gamma

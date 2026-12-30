@@ -1,0 +1,95 @@
+title: Georgia kaolinite
+phases:
+- name: K
+  cell: [5.1556367, 8.9359764, 7.1461649, 90.0, 90.0, 89.8951803]
+  laue: '-1'
+  layers:
+  - name: A
+    atoms:
+    - {label: Al1_1, element: Al, x: [-0.2450381, 0.4605179, 1.4721], U: 0.01}
+    - {label: Al1_2, element: Al, x: [0.2549619, 0.9605179, 1.4721], U: 0.01}
+    - {label: Al2_1, element: Al, x: [0.2512721, 0.2948705, 1.4699], U: 0.01}
+    - {label: Al2_2, element: Al, x: [-0.2487279, 0.7948705, 1.4699], U: 0.01}
+    - {label: Si1_1, element: Si, x: [0.5924485, 0.3132283, 1.0909], U: 0.01}
+    - {label: Si1_2, element: Si, x: [0.09244848, 0.8132283, 1.0909], U: 0.01}
+    - {label: Si2_1, element: Si, x: [0.1045012, 0.1404187, 1.0913], U: 0.01}
+    - {label: Si2_2, element: Si, x: [-0.3954988, 0.6404187, 1.0913], U: 0.01}
+    - {label: O1_1, element: O, x: [-0.4349186, 0.3224247, 1.317], U: 0.01}
+    - {label: O1_2, element: O, x: [0.06508144, 0.8224247, 1.317], U: 0.01}
+    - {label: O2_1, element: O, x: [-0.3638027, 0.6289127, 1.3175], U: 0.01}
+    - {label: O2_2, element: O, x: [0.1361973, 0.1289127, 1.3175], U: 0.01}
+    - {label: O3_1, element: O, x: [-0.3682753, 0.4761007, 1.0], U: 0.01}
+    - {label: O3_2, element: O, x: [0.1317247, -0.02389928, 1.0], U: 0.01}
+    - {label: O4_1, element: O, x: [-0.1688717, 0.2060104, 1.0247], U: 0.01}
+    - {label: O4_2, element: O, x: [0.3311283, 0.7060104, 1.0247], U: 0.01}
+    - {label: O5_1, element: O, x: [-0.1682538, 0.7417242, 1.0032], U: 0.01}
+    - {label: O5_2, element: O, x: [0.3317462, 0.2417242, 1.0032], U: 0.01}
+    - {label: O-H1_1, element: O, x: [-0.4358599, 0.9382052, 1.322], U: 0.01}
+    - {label: O-H1_2, element: O, x: [0.06414006, 0.4382052, 1.322], U: 0.01}
+    - {label: O-H2_1, element: O, x: [0.3737813, 0.1281393, 1.6051], U: 0.01}
+    - {label: O-H2_2, element: O, x: [-0.1262187, 0.6281393, 1.6051], U: 0.01}
+    - {label: O-H3_1, element: O, x: [-0.5573867, 0.43847, 1.608], U: 0.01}
+    - {label: O-H3_2, element: O, x: [-0.05738667, 0.93847, 1.608], U: 0.01}
+    - {label: O-H4_1, element: O, x: [-0.5593023, 0.8185365, 1.6094], U: 0.01}
+    - {label: O-H4_2, element: O, x: [-0.05930225, 0.3185365, 1.6094], U: 0.01}
+  - name: B
+    like: A
+  stacking:
+  - from: A
+    to: A
+    p: 0.76400828
+    shift: [-0.36749111, -0.012649152, 1.0]
+  - from: A
+    to: B
+    p: 0.23599172
+    shift: [-0.35562003, 0.28105977, 1.0]
+  - from: B
+    to: A
+    p: 0.23599172
+    shift: [-0.35562003, 0.28105977, 1.0]
+  - from: B
+    to: B
+    p: 0.76400828
+    shift: [-0.36749111, -0.012649152, 1.0]
+  thickness: 200
+- name: anatase
+  cell: [3.7842, 3.7842, 9.5146, 90.0, 90.0, 90.0]
+  symmetry: I 41/a m d :2
+  atoms:
+  - {label: Ti1, element: Ti, x: [0.0, 0.25, 0.375], U: 0.006, occ: 1.0}
+  - {label: O1, element: O, x: [0.0, 0.25, 0.1664], U: 0.008, occ: 1.0}
+patterns:
+- wavelength: [1.5405, 1.5443]
+  ratio: 0.5
+  file: georgia.raw
+  name: xrd
+  bank: 1
+  profile:
+    U: 0.0
+    V: 0.0
+    W: 0.006877618
+    X: 0.075645429
+    Y: 0.0
+    SHL: 0.008082307
+  background: [63.0130029, -5.1397889, 5.6505942, -12.900771, -2.1283515]
+  limits: [10, 52]
+  phases:
+    K:
+      scale: 0.004281816736
+      X: 0.0
+      Y: 0.0
+      axis: [0, 0, 1]
+      r: 0.8415681
+    anatase:
+      scale: 0.0001058145922
+      X: 0.0
+      Y: 0.0
+  zero: -0.0092158
+refine:
+  free:
+  - ['K:scale', 'anatase:scale', 'b[0-9]*', W, 'K:r']
+  - ['K:scale', 'b[0-9]*', W, 'K:a', 'K:b', 'K:c', 'K:gamma', zero, X, 'K:r', SHL]
+  - ['K:*.p']
+  - ['K:*.d[xy]']
+  equations: ['{K:B>B.p} = {K:A>A.p}', '{K:B>B.dx} = {K:A>A.dx}', '{K:B>B.dy} = {K:A>A.dy}', '{K:B>A.dx} = {K:A>B.dx}',
+    '{K:B>A.dy} = {K:A>B.dy}']

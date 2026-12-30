@@ -1,0 +1,30 @@
+title: x3lactos
+phases:
+- name: phase
+  cell: [4.81707, 21.585639, 7.772289, 90.0, 105.927466, 90.0]
+  symmetry: P 1 21 1
+  lebail: true
+patterns:
+- file: x3lactos.xye
+  radiation: xray
+  wavelength: 0.69968
+  zero: 0.0
+  polarization: 0.01010101010101011
+  profile:
+    U: 0.003318257
+    V: -0.00071406
+    W: 0.000149225
+    X: -0.004717904
+    Y: 0.15269383
+    SHL: 0.026435623
+  background: 6
+  limits: [3.2, 30]
+  phases:
+    phase: {}
+  background_peaks:
+  - [10, 500, 6, 0]
+refine:
+  free:
+  - ['b[0-9]*']
+  - ['phase:[abc]', 'phase:beta']
+  - [Y]

@@ -1,0 +1,78 @@
+title: LaMnO3-try1
+phases:
+- name: La_Mn_O3
+  cell: [5.732716389987346, 7.673687905827668, 5.53544927551904, 90.0, 90.0, 90.0]
+  symmetry: P n m a
+  atoms:
+  - {label: La1, element: La, x: [0.048632361258523785, 0.25, -0.007994742943437489], U: 0.002860169181007243, occ: 1.0}
+  - {label: Mn2, element: Mn, x: [0.0, 0.0, 0.5], U: 0.002957947278329776, occ: 1.0}
+  - {label: O3, element: O, x: [0.4878636934750982, 0.25, 0.074357136777056], U: 0.004110314763410234, occ: 1.0}
+  - {label: O4, element: O, x: [0.3051019573605636, 0.0386139071120488, 0.7248010685621303], U: 0.0045003487949045115,
+    occ: 1.0}
+- name: La_Mn_O3_mag
+  cell: [5.732716389987346, 7.673687905827668, 5.53544927551904, 90.0, 90.0, 90.0]
+  symmetry: ['x,y,z,1', '-x+1/2,y+1/2,z+1/2,-1', 'x,-y+1/2,z,1', '-x+1/2,-y,z+1/2,-1', '-x,-y,-z,1', 'x+1/2,-y+1/2,-z+1/2,-1',
+    '-x,y+1/2,-z,1', 'x+1/2,y,-z+1/2,-1']
+  atoms:
+  - {label: Mn2, element: Mn, x: [0.0, 0.0, 0.5], U: 0.002957947278329776, occ: 1.0, ion: Mn, moment: [3.6571407542656833,
+      0.0, 0.0], nuclear: false}
+patterns:
+- file: LaMnO3.xy
+  format: xy
+  radiation: neutron
+  wavelength: 1.5403
+  zero: 0.0004
+  profile:
+    U: 0.1329179033441751
+    V: -0.16535719139438054
+    W: 0.1002568081961905
+    X: 0.0
+    Y: 0.0
+    SHL: 0.05281724921932823
+  limits: [6.0, 156.0]
+  offset: [-0.038778771873661515, 0.07307643041378871]
+  radius: 650.0
+  background: [228.57390083736829, -71.89791684919166, 34.61584583869772, -4.720498419404482, 0.2786133177008292,
+    6.708522735118715]
+  phases:
+    La_Mn_O3:
+      X: 0.00882526891840007
+      Y: 0.057295779513082325
+      scale: 0.005292603527421057
+    La_Mn_O3_mag:
+      X: 0.00882526891840007
+      Y: 0.057295779513082325
+      scale: 0.005292603527421057
+refine:
+  free:
+  - ['b[0-9]*', 'La_Mn_O3:scale']
+  - [SHL, offset_x, offset_y]
+  - ['La_Mn_O3:a', 'La_Mn_O3:b', 'La_Mn_O3:c', 'La_Mn_O3:alpha', 'La_Mn_O3:beta', 'La_Mn_O3:gamma', 'La_Mn_O3_mag:a',
+    'La_Mn_O3_mag:b', 'La_Mn_O3_mag:c', 'La_Mn_O3_mag:alpha', 'La_Mn_O3_mag:beta', 'La_Mn_O3_mag:gamma', 'La_Mn_O3:La1.x',
+    'La_Mn_O3:La1.y', 'La_Mn_O3:La1.z', 'La_Mn_O3:La1.Uiso', 'La_Mn_O3:Mn2.x', 'La_Mn_O3:Mn2.y', 'La_Mn_O3:Mn2.z',
+    'La_Mn_O3:Mn2.Uiso', 'La_Mn_O3:O3.x', 'La_Mn_O3:O3.y', 'La_Mn_O3:O3.z', 'La_Mn_O3:O3.Uiso', 'La_Mn_O3:O4.x',
+    'La_Mn_O3:O4.y', 'La_Mn_O3:O4.z', 'La_Mn_O3:O4.Uiso', 'La_Mn_O3_mag:Mn2.Uiso', 'La_Mn_O3_mag:Mn2.mx']
+  links:
+  - target: La_Mn_O3_mag:scale
+    source: La_Mn_O3:scale
+    factor: 1.0
+  - target: La_Mn_O3_mag:X
+    source: La_Mn_O3:X
+  - target: La_Mn_O3_mag:Y
+    source: La_Mn_O3:Y
+  - target: La_Mn_O3:Mn2.occ
+    source: La_Mn_O3_mag:Mn2.occ
+  - target: La_Mn_O3:Mn2.Uiso
+    source: La_Mn_O3_mag:Mn2.Uiso
+  - target: La_Mn_O3_mag:a
+    source: La_Mn_O3:a
+  - target: La_Mn_O3_mag:b
+    source: La_Mn_O3:b
+  - target: La_Mn_O3_mag:c
+    source: La_Mn_O3:c
+  - target: La_Mn_O3_mag:alpha
+    source: La_Mn_O3:alpha
+  - target: La_Mn_O3_mag:beta
+    source: La_Mn_O3:beta
+  - target: La_Mn_O3_mag:gamma
+    source: La_Mn_O3:gamma
