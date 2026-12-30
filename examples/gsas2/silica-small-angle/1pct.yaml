@@ -1,0 +1,22 @@
+limits: [0.0034, 1]
+wavelength: 1.5428
+substances:
+  silica:
+    formula: SiO2
+    density: 2.65
+  water:
+    formula: H2O
+    density: 1.0
+matrix: water
+background: 0.24039803
+components:
+  silica:
+    of: silica
+    volume: 0.0042067838
+    radius: 142.63034
+    width: 0.10128572
+    packing: hard
+    packed: 0.034779114
+    contact: 320.47583
+free: [background, 'silica:*']
+file: S49_Ludox6_1pct.dat

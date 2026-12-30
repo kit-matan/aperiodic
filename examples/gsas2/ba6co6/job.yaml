@@ -1,0 +1,60 @@
+title: Ba6Co6
+phases:
+- name: Ba6Co6
+  cell: [5.6506173, 5.6506173, 28.9415058, 90.0, 90.0, 120.0]
+  symmetry: ['x,y,z,+1', '-x+y,-x,-z,+1', '-y,x-y,z,+1', 'x,y,-z,+1', '-x+y,-x,z,+1', '-y,x-y,-z,+1', '-y,-x,-z+1/2,+1',
+    'x,x-y,z+1/2,+1', '-x+y,y,-z+1/2,+1', '-y,-x,z+1/2,+1', 'x,x-y,-z+1/2,+1', '-x+y,y,z+1/2,+1', 'x,y,z+1/2,-1',
+    '-x+y,-x,-z+1/2,-1', '-y,x-y,z+1/2,-1', 'x,y,-z+1/2,-1', '-x+y,-x,z+1/2,-1', '-y,x-y,-z+1/2,-1', '-y,-x,-z,-1',
+    'x,x-y,z,-1', '-x+y,y,-z,-1', '-y,-x,z,-1', 'x,x-y,-z,-1', '-x+y,y,z,-1']
+  atoms:
+  - {label: Ba1_1, element: Ba, x: [0.0, 0.0, 0.1024], U: 0.0287, occ: 1.0}
+  - {label: Ba2_1, element: Ba, x: [0.6666667, 0.3333333, 0.17865], U: 0.0287, occ: 1.0}
+  - {label: Ba3_1, element: Ba, x: [0.3333333, 0.6666667, 0.0], U: 0.0287, occ: 1.0}
+  - {label: Ba4_1, element: Ba, x: [0.0, 0.0, 0.25], U: 0.0287, occ: 1.0}
+  - {label: Co1_1, element: Co, x: [0.3333333, 0.6666667, 0.1199], U: 0.0287, occ: 1.0, ion: Co3+, g: 2.0, moment: [
+      0.0, 0.0, -0.5275423]}
+  - {label: Co2_1, element: Co, x: [0.3333333, 0.6666667, 0.2081], U: 0.0287, occ: 1.0, ion: Co3+, g: 2.0, moment: [
+      0.0, 0.0, -2.617615]}
+  - {label: Co3_1, element: Co, x: [0.6666667, 0.3333333, 0.0607], U: 0.0287, occ: 1.0, ion: Co3+, g: 2.0, moment: [
+      0.0, 0.0, -0.2231248]}
+  - {label: Cl1_1, element: Cl, x: [0.0, 0.0, 0.0], U: 0.0287, occ: 1.0}
+  - {label: O1_1, element: O, x: [0.1877, 0.8123, 0.16715], U: 0.0287, occ: 1.0}
+  - {label: O2_1, element: O, x: [0.4949, 0.5051, 0.0837], U: 0.0287, occ: 1.0}
+  - {label: O3_1, element: O, x: [0.4861, 0.5139, 0.25], U: 0.0287, occ: 1.0}
+  - {label: O4_1, element: O, x: [0.6994, 0.3006, 0.0], U: 0.0287, occ: 0.25}
+patterns:
+- file: Ba6Co6.xy
+  format: xy
+  radiation: neutron
+  wavelength: 2.394
+  zero: 0.0
+  profile:
+    U: 0.042553692
+    V: -0.089443712
+    W: 0.077022515
+    X: 0.0
+    Y: 0.0
+    SHL: 0.002
+  limits: [4.0, 159.95]
+  background: [49.7019805, -15.7769503, 5.6388573, 0.9445609, -1.8865934, -3.1056706]
+  phases:
+    Ba6Co6:
+      scale: 0.0006282408899
+      X: 0.0137166
+      Y: 0.0572958
+  offset: [-0.9732554, 0.3290836]
+  radius: 650.0
+refine:
+  free:
+  - ['b[0-9]*', 'Ba6Co6:scale']
+  - [offset_x, offset_y, 'Ba6Co6:a', 'Ba6Co6:b', 'Ba6Co6:c']
+  - ['Ba6Co6:Co1_1.m*', 'Ba6Co6:Co2_1.m*', 'Ba6Co6:Co3_1.m*']
+  - [U, V, W, SHL, 'Ba6Co6:X', 'Ba6Co6:Y']
+  - ['Ba6Co6:Ba1_1.x', 'Ba6Co6:Ba1_1.y', 'Ba6Co6:Ba1_1.z', 'Ba6Co6:Ba1_1.Uiso', 'Ba6Co6:Ba2_1.x', 'Ba6Co6:Ba2_1.y',
+    'Ba6Co6:Ba2_1.z', 'Ba6Co6:Ba2_1.Uiso', 'Ba6Co6:Ba3_1.x', 'Ba6Co6:Ba3_1.y', 'Ba6Co6:Ba3_1.z', 'Ba6Co6:Ba3_1.Uiso',
+    'Ba6Co6:Ba4_1.x', 'Ba6Co6:Ba4_1.y', 'Ba6Co6:Ba4_1.z', 'Ba6Co6:Ba4_1.Uiso', 'Ba6Co6:Co1_1.x', 'Ba6Co6:Co1_1.y',
+    'Ba6Co6:Co1_1.z', 'Ba6Co6:Co1_1.Uiso', 'Ba6Co6:Co2_1.x', 'Ba6Co6:Co2_1.y', 'Ba6Co6:Co2_1.z', 'Ba6Co6:Co2_1.Uiso',
+    'Ba6Co6:Co3_1.x', 'Ba6Co6:Co3_1.y', 'Ba6Co6:Co3_1.z', 'Ba6Co6:Co3_1.Uiso', 'Ba6Co6:Cl1_1.x', 'Ba6Co6:Cl1_1.y',
+    'Ba6Co6:Cl1_1.z', 'Ba6Co6:Cl1_1.Uiso', 'Ba6Co6:O1_1.x', 'Ba6Co6:O1_1.y', 'Ba6Co6:O1_1.z', 'Ba6Co6:O1_1.Uiso',
+    'Ba6Co6:O2_1.x', 'Ba6Co6:O2_1.y', 'Ba6Co6:O2_1.z', 'Ba6Co6:O2_1.Uiso', 'Ba6Co6:O3_1.x', 'Ba6Co6:O3_1.y', 'Ba6Co6:O3_1.z',
+    'Ba6Co6:O3_1.Uiso', 'Ba6Co6:O4_1.x', 'Ba6Co6:O4_1.y', 'Ba6Co6:O4_1.z', 'Ba6Co6:O4_1.Uiso']

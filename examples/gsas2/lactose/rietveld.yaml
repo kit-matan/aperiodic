@@ -1,0 +1,384 @@
+title: x3lactos
+phases:
+- name: phase
+  cell: [4.8169013, 21.5861193, 7.773137, 90.0, 105.9314799, 90.0]
+  symmetry: P 1 21 1
+  atoms:
+  - {label: C1, element: C, x: [0.6307224, 0.7435797, 0.8827984], U: 0.0163628, occ: 1.0}
+  - {label: O1, element: O, x: [0.5594439, 0.6793801, 0.8462669], U: 0.0163628, occ: 1.0}
+  - {label: C2, element: C, x: [0.6058109, 0.6583696, 0.6839729], U: 0.0163628, occ: 1.0}
+  - {label: C3, element: C, x: [0.4165396, 0.6944169, 0.525421], U: 0.0163628, occ: 1.0}
+  - {label: C4, element: C, x: [0.4690435, 0.7643427, 0.5490741], U: 0.0163628, occ: 1.0}
+  - {label: C5, element: C, x: [0.4515315, 0.7865809, 0.7343543], U: 0.0163628, occ: 1.0}
+  - {label: O2, element: O, x: [0.5595246, 0.8484407, 0.7791783], U: 0.0163628, occ: 1.0}
+  - {label: C6, element: C, x: [0.3489413, 0.8966353, 0.7283037], U: 0.0163628, occ: 1.0}
+  - {label: C7, element: C, x: [0.4492282, 0.950112, 0.8620868], U: 0.0163628, occ: 1.0}
+  - {label: C8, element: C, x: [0.2342881, 1.0036776, 0.8120951], U: 0.0163628, occ: 1.0}
+  - {label: O3, element: O, x: [0.33407, 0.9178542, 0.552698], U: 0.0163628, occ: 1.0}
+  - {label: C9, element: C, x: [0.1909784, 1.0231281, 0.6171119], U: 0.0163628, occ: 1.0}
+  - {label: O4, element: O, x: [0.3389426, 1.0557259, 0.9268996], U: 0.0163628, occ: 1.0}
+  - {label: C10, element: C, x: [0.1208317, 0.9660716, 0.4946814], U: 0.0163628, occ: 1.0}
+  - {label: C11, element: C, x: [0.1113756, 0.9812106, 0.300906], U: 0.0163628, occ: 1.0}
+  - {label: O5, element: O, x: [0.0048992, 0.9282859, 0.1916267], U: 0.0163628, occ: 1.0}
+  - {label: O6, element: O, x: [0.2505529, 0.7942007, 0.408633], U: 0.0163628, occ: 1.0}
+  - {label: O7, element: O, x: [0.4698114, 0.6759512, 0.359692], U: 0.0163628, occ: 1.0}
+  - {label: O8, element: O, x: [0.9005086, 0.664438, 0.6863305], U: 0.0163628, occ: 1.0}
+  - {label: C12, element: C, x: [0.5761051, 0.7592731, 1.0639403], U: 0.0163628, occ: 1.0}
+  - {label: O9, element: O, x: [0.8052881, 0.7359697, 1.2074438], U: 0.0163628, occ: 1.0}
+  - {label: O10, element: O, x: [0.4674859, 0.9310566, 1.0422323], U: 0.0163628, occ: 1.0}
+  - {label: O11, element: O, x: [0.4486707, 1.0532057, 0.6019807], U: 0.0163628, occ: 1.0}
+  - {label: O12, element: O, x: [0.879725, 0.1162022, 0.9649805], U: -0.0119588, occ: 1.0}
+  - {label: HC1, element: H, x: [0.833514, 0.750309, 0.886579], U: 0.01964}
+  - {label: HC2, element: H, x: [0.5534, 0.61441, 0.670903], U: 0.01964}
+  - {label: HC3, element: H, x: [0.21591, 0.684965, 0.521517], U: 0.01964}
+  - {label: HC4, element: H, x: [0.663534, 0.774718, 0.541739], U: 0.01964}
+  - {label: HC5, element: H, x: [0.245257, 0.785856, 0.727245], U: 0.01964}
+  - {label: HC6, element: H, x: [0.157544, 0.881504, 0.729243], U: 0.01964}
+  - {label: HC7, element: H, x: [0.641598, 0.963017, 0.85646], U: 0.01964}
+  - {label: HC8, element: H, x: [0.048625, 0.989738, 0.826954], U: 0.01964}
+  - {label: HC9, element: H, x: [0.028542, 1.052016, 0.57996], U: 0.01964}
+  - {label: HO4, element: H, x: [0.243523, 1.059241, 1.000521], U: 0.02454}
+  - {label: HC10, element: H, x: [-0.069473, 0.952173, 0.501628], U: 0.01964}
+  - {label: HC11A, element: H, x: [0.01313, 1.019637, 0.256671], U: 0.01964}
+  - {label: HC11B, element: H, x: [0.289972, 0.998009, 0.285783], U: 0.01964}
+  - {label: HO5, element: H, x: [0.116194, 0.919859, 0.13021], U: 0.02454}
+  - {label: HO6, element: H, x: [0.267775, 0.832361, 0.419703], U: 0.02454}
+  - {label: HO7, element: H, x: [0.471693, 0.637567, 0.353838], U: 0.02454}
+  - {label: HO8, element: H, x: [1.004708, 0.653235, 0.785161], U: 0.02454}
+  - {label: HC12A, element: H, x: [0.531719, 0.80257, 1.076777], U: 0.01964}
+  - {label: HC12B, element: H, x: [0.385235, 0.747805, 1.071748], U: 0.01964}
+  - {label: HO9, element: H, x: [0.737131, 0.714491, 1.274555], U: 0.02454}
+  - {label: HO10, element: H, x: [0.634199, 0.919223, 1.091873], U: 0.02454}
+  - {label: HO11, element: H, x: [0.58106, 1.027428, 0.617185], U: 0.02454}
+  - {label: HO12A, element: H, x: [0.73885, 0.0925, 0.945735], U: -0.01794}
+  - {label: HO12B, element: H, x: [0.908818, 0.121163, 0.865472], U: -0.01794}
+  riding:
+  - atoms: [HC1]
+    'on': C1
+    shape: tetrahedral
+    distance: 0.98
+    U: 1.2
+    neighbours: [O1, C12, C5]
+  - atoms: [HC2]
+    'on': C2
+    shape: tetrahedral
+    distance: 0.98
+    U: 1.2
+    neighbours: [O1, O8, C3]
+  - atoms: [HC3]
+    'on': C3
+    shape: tetrahedral
+    distance: 0.98
+    U: 1.2
+    neighbours: [O7, C2, C4]
+  - atoms: [HC4]
+    'on': C4
+    shape: tetrahedral
+    distance: 0.98
+    U: 1.2
+    neighbours: [O6, C3, C5]
+  - atoms: [HC5]
+    'on': C5
+    shape: tetrahedral
+    distance: 0.98
+    U: 1.2
+    neighbours: [O2, C4, C1]
+  - atoms: [HC6]
+    'on': C6
+    shape: tetrahedral
+    distance: 0.98
+    U: 1.2
+    neighbours: [O3, O2, C7]
+  - atoms: [HC7]
+    'on': C7
+    shape: tetrahedral
+    distance: 0.98
+    U: 1.2
+    neighbours: [O10, C8, C6]
+  - atoms: [HC8]
+    'on': C8
+    shape: tetrahedral
+    distance: 0.98
+    U: 1.2
+    neighbours: [O4, C7, C9]
+  - atoms: [HC9]
+    'on': C9
+    shape: tetrahedral
+    distance: 0.98
+    U: 1.2
+    neighbours: [O11, C8, C10]
+  - atoms: [HO4]
+    'on': O4
+    shape: tetrahedral
+    distance: 0.83
+    U: 1.5
+    neighbours: [C8]
+  - atoms: [HC10]
+    'on': C10
+    shape: tetrahedral
+    distance: 0.98
+    U: 1.2
+    neighbours: [O3, C11, C9]
+  - atoms: [HC11A, HC11B]
+    'on': C11
+    shape: tetrahedral
+    distance: 0.97
+    U: 1.2
+    neighbours: [O5, C10]
+  - atoms: [HO5]
+    'on': O5
+    shape: tetrahedral
+    distance: 0.83
+    U: 1.5
+    neighbours: [C11]
+  - atoms: [HO6]
+    'on': O6
+    shape: tetrahedral
+    distance: 0.83
+    U: 1.5
+    neighbours: [C4]
+  - atoms: [HO7]
+    'on': O7
+    shape: tetrahedral
+    distance: 0.83
+    U: 1.5
+    neighbours: [C3]
+  - atoms: [HO8]
+    'on': O8
+    shape: tetrahedral
+    distance: 0.83
+    U: 1.5
+    neighbours: [C2]
+  - atoms: [HC12A, HC12B]
+    'on': C12
+    shape: tetrahedral
+    distance: 0.97
+    U: 1.2
+    neighbours: [O9, C1]
+  - atoms: [HO9]
+    'on': O9
+    shape: tetrahedral
+    distance: 0.83
+    U: 1.5
+    neighbours: [C12]
+  - atoms: [HO10]
+    'on': O10
+    shape: tetrahedral
+    distance: 0.83
+    U: 1.5
+    neighbours: [C7]
+  - atoms: [HO11]
+    'on': O11
+    shape: tetrahedral
+    distance: 0.83
+    U: 1.5
+    neighbours: [C9]
+  - atoms: [HO12A, HO12B]
+    'on': O12
+    shape: given
+    distance: 0.83
+    U: 1.5
+  restraints:
+  - distance: 1.42
+    esd: 0.01
+    atoms:
+    - [C2, O8]
+  - distance: 1.525
+    esd: 0.01
+    atoms:
+    - [C2, C3]
+  - distance: 1.525
+    esd: 0.01
+    atoms:
+    - [C1, C5]
+  - distance: 1.42
+    esd: 0.01
+    atoms:
+    - [C5, O2]
+  - distance: 1.42
+    esd: 0.01
+    atoms:
+    - [O3, C10]
+  - distance: 1.525
+    esd: 0.01
+    atoms:
+    - [C10, C11]
+  - distance: 1.42
+    esd: 0.01
+    atoms:
+    - [C8, O4]
+  - distance: 1.525
+    esd: 0.01
+    atoms:
+    - [C3, C4]
+  - distance: 1.42
+    esd: 0.01
+    atoms:
+    - [O1, C2]
+  - distance: 1.525
+    esd: 0.01
+    atoms:
+    - [C4, C5]
+  - distance: 1.42
+    esd: 0.01
+    atoms:
+    - [O2, C6]
+  - distance: 1.525
+    esd: 0.01
+    atoms:
+    - [C1, C12]
+  - distance: 1.42
+    esd: 0.01
+    atoms:
+    - [C4, O6]
+  - distance: 1.525
+    esd: 0.01
+    atoms:
+    - [C7, C8]
+  - distance: 1.525
+    esd: 0.01
+    atoms:
+    - [C6, C7]
+  - distance: 1.42
+    esd: 0.01
+    atoms:
+    - [C1, O1]
+  - distance: 1.525
+    esd: 0.01
+    atoms:
+    - [C9, C10]
+  - distance: 1.42
+    esd: 0.01
+    atoms:
+    - [C3, O7]
+  - distance: 1.525
+    esd: 0.01
+    atoms:
+    - [C8, C9]
+  - distance: 1.42
+    esd: 0.01
+    atoms:
+    - [C7, O10]
+  - distance: 1.42
+    esd: 0.01
+    atoms:
+    - [C6, O3]
+  - distance: 1.42
+    esd: 0.01
+    atoms:
+    - [C11, O5]
+  - distance: 1.42
+    esd: 0.01
+    atoms:
+    - [C12, O9]
+  - distance: 1.42
+    esd: 0.01
+    atoms:
+    - [C9, O11]
+  - angle: 110.0
+    esd: 2.0
+    atoms:
+    - [C12, C1, C5]
+    - [C12, C1, O1]
+    - [C5, C1, O1]
+  - angle: 115.0
+    esd: 2.0
+    atoms:
+    - [C1, O1, C2]
+  - angle: 110.0
+    esd: 2.0
+    atoms:
+    - [C3, C2, O1]
+    - [C3, C2, O8]
+    - [O1, C2, O8]
+  - angle: 110.0
+    esd: 2.0
+    atoms:
+    - [C2, C3, C4]
+    - [C2, C3, O7]
+    - [C4, C3, O7]
+  - angle: 110.0
+    esd: 2.0
+    atoms:
+    - [C3, C4, C5]
+    - [C3, C4, O6]
+    - [C5, C4, O6]
+  - angle: 110.0
+    esd: 2.0
+    atoms:
+    - [C1, C5, C4]
+    - [C1, C5, O2]
+    - [C4, C5, O2]
+  - angle: 115.0
+    esd: 2.0
+    atoms:
+    - [C5, O2, C6]
+  - angle: 110.0
+    esd: 2.0
+    atoms:
+    - [C7, C6, O2]
+    - [C7, C6, O3]
+    - [O2, C6, O3]
+  - angle: 110.0
+    esd: 2.0
+    atoms:
+    - [C6, C7, C8]
+    - [C6, C7, O10]
+    - [C8, C7, O10]
+  - angle: 110.0
+    esd: 2.0
+    atoms:
+    - [C7, C8, C9]
+    - [C7, C8, O4]
+    - [C9, C8, O4]
+  - angle: 115.0
+    esd: 2.0
+    atoms:
+    - [C10, O3, C6]
+  - angle: 110.0
+    esd: 2.0
+    atoms:
+    - [C10, C9, C8]
+    - [C10, C9, O11]
+    - [C8, C9, O11]
+  - angle: 110.0
+    esd: 2.0
+    atoms:
+    - [C11, C10, C9]
+    - [C11, C10, O3]
+    - [C9, C10, O3]
+  - angle: 110.0
+    esd: 2.0
+    atoms:
+    - [C10, C11, O5]
+  - angle: 110.0
+    esd: 2.0
+    atoms:
+    - [C1, C12, O9]
+patterns:
+- file: x3lactos.xye
+  radiation: xray
+  wavelength: 0.69968
+  zero: 0.0
+  polarization: 0.01010101010101011
+  profile:
+    U: 0.003318257
+    V: -0.00071406
+    W: 0.000149225
+    X: -0.004684428
+    Y: 0.154424056
+    SHL: 0.026435623
+  background: [316.3563483, 81.6378596, -29.3462332, -29.1063997, 24.0333065, -1.7816594]
+  limits: [3.2, 30]
+  phases:
+    phase:
+      scale: 0.0003751835301
+      X: 0.0
+      Y: 0.0
+  background_peaks:
+  - [10.634939, 591.09138, 4.669101, 0.0]
+refine:
+  free:
+  - ['phase:scale', 'b[0-9]*']
+  - ['phase:C*.x', 'phase:C*.y', 'phase:C*.z', 'phase:O*.x', 'phase:O*.y', 'phase:O*.z']
+  - ['phase:*.Uiso', 'phase:[abc]', 'phase:beta']

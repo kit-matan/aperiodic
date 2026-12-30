@@ -48,7 +48,7 @@ aperiodic init job.yaml --phase structure.cif --hkl data.hkl
 ```
 
 Structures and projects of SHELXL, Jana2006, Jana2020, GSAS-II and PETS2 can be opened directly. [`examples/pbso4`](examples/pbso4) refines measured neutron and X-ray
-patterns, [`examples/modulated_magnet`](examples/modulated_magnet) a modulated magnetic structure.
+patterns, and [`examples`](examples/README.md) lists 36 tutorials of GSAS-II and 38 published structures from SHELXL that can be run with their data.
 
 ## What it does
 

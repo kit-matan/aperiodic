@@ -1,0 +1,50 @@
+title: YAG
+phases:
+- name: garnet
+  cell: [12.19, 12.19, 12.19, 90, 90, 90]
+  symmetry: I a 3 d
+  atoms:
+  - {label: Y1, element: Y, x: [0.125, 0, 0.25], U: 0.01, occ: 1.0}
+  - {label: Fe2, element: Fe, x: [0, 0, 0], U: 0.01, occ: 0.5}
+  - {label: Al3, element: Al, x: [0, 0, 0], U: 0.01, occ: 0.5}
+  - {label: Al4, element: Al, x: [0.375, 0, 0.25], U: 0.01, occ: 0.5}
+  - {label: Fe5, element: Fe, x: [0.375, 0, 0.25], U: 0.01, occ: 0.5}
+  - {label: O6, element: O, x: [-0.03, 0.05, 0.15], U: 0.01, occ: 1.0}
+patterns:
+- file: garnet.raw
+  radiation: neutron
+  wavelength: 1.909
+  zero: 0.0
+  profile:
+    U: 0.1963164715846544
+    V: -0.4216575109492037
+    W: 0.3613193261403327
+    X: 0.0
+    Y: 0.0
+    SHL: 0.002
+  offset: [0, 0]
+  radius: 650.0
+  background: 3
+  phases:
+    garnet:
+      X: 0.010937764309047415
+      Y: 0.057295779513082325
+refine:
+  links:
+  - target: garnet:Al3.occ
+    source: garnet:Fe2.occ
+    factor: -1
+    offset: 1
+  - target: garnet:Al3.Uiso
+    source: garnet:Fe2.Uiso
+  - target: garnet:Al4.occ
+    source: garnet:Fe5.occ
+    factor: -1
+    offset: 1
+  - target: garnet:Al4.Uiso
+    source: garnet:Fe5.Uiso
+  free:
+  - ['b[0-9]*', 'garnet:scale']
+  - ['garnet:a', 'garnet:Fe2.occ', 'garnet:Fe5.occ']
+  - ['garnet:Y1.Uiso', 'garnet:Fe2.Uiso', 'garnet:Fe5.Uiso', 'garnet:O6.x', 'garnet:O6.y', 'garnet:O6.z', 'garnet:O6.Uiso']
+  - [U, V, W, offset_x, offset_y, zero]

@@ -1,0 +1,46 @@
+title: Cr2WO6 4K
+phases:
+- name: Cr2WO6
+  cell: [4.571874, 4.571874, 8.8305862, 90.0, 90.0, 90.0]
+  symmetry: ['x,y,z,+1', '-x,-y,z,-1', 'x+1/2,-y+1/2,-z+1/2,-1', '-x+1/2,y+1/2,-z+1/2,+1', '-x,-y,-z,-1', 'x,y,-z,+1',
+    '-x+1/2,y+1/2,z+1/2,+1', 'x+1/2,-y+1/2,z+1/2,-1']
+  atoms:
+  - {label: W1, element: W6+, x: [0.0, 0.0, 0.0], U: -0.0040497, occ: 1.0}
+  - {label: Cr1, element: Cr3+, x: [0.0, 0.0, 0.3324896], U: -0.0025897, occ: 1.0, ion: Cr3+, g: 2.0, moment: [
+      0.0, 2.1427875, 0.0]}
+  - {label: O1, element: O2-, x: [0.2985676, 0.2985676, 0.0], U: 0.0009413, occ: 1.0}
+  - {label: O2, element: O2-, x: [0.3074964, 0.3074964, 0.3401935], U: 0.0041997, occ: 1.0}
+patterns:
+- file: Cr2WO6_4K.xy
+  format: xy
+  radiation: neutron
+  wavelength: 2.4067
+  zero: 0.0
+  profile:
+    U: 0.388918007
+    V: -0.641689043
+    W: 0.309842501
+    X: 0.0
+    Y: 0.0
+    SHL: 0.002
+  limits: [8.0, 128.694]
+  background: [45.9399231, -11.5336141, 3.5327677, -1.5619445, -1.4068267, -2.8940335]
+  phases:
+    Cr2WO6:
+      scale: 0.008017309319
+      X: 0.0137894
+      Y: 0.0572958
+  offset: [1.9289629, 0.5672953]
+  radius: 650.0
+refine:
+  free:
+  - ['b[0-9]*', 'Cr2WO6:scale']
+  - [offset_x, offset_y, 'Cr2WO6:a', 'Cr2WO6:c']
+  - ['Cr2WO6:Cr1.my']
+  - [U, V, W, SHL, 'Cr2WO6:X', 'Cr2WO6:Y']
+  - ['Cr2WO6:W1.x', 'Cr2WO6:W1.y', 'Cr2WO6:W1.z', 'Cr2WO6:W1.Uiso', 'Cr2WO6:Cr1.x', 'Cr2WO6:Cr1.y', 'Cr2WO6:Cr1.z',
+    'Cr2WO6:Cr1.Uiso', 'Cr2WO6:O1.x', 'Cr2WO6:O1.y', 'Cr2WO6:O1.z', 'Cr2WO6:O1.Uiso', 'Cr2WO6:O2.x', 'Cr2WO6:O2.y',
+    'Cr2WO6:O2.z', 'Cr2WO6:O2.Uiso']
+  links:
+  - target: Cr2WO6:b
+    source: Cr2WO6:a

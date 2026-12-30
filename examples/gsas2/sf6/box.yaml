@@ -1,0 +1,20 @@
+title: SF6 at 190 K
+structure: structure.yaml
+box: [3, 3, 3]
+data:
+- kind: G
+  file: sf6_190k_gr.dat
+  sigma: 0.02
+- kind: F
+  file: sf6_190k_fq.dat
+  sigma: 0.02
+- kind: Bragg
+moves:
+  S: 0.05
+  F: 0.1
+closest:
+  S-S: 4
+  S-F: 1.37
+  F-F: 2
+bonds:
+  S-F: [1.37, 1.74]

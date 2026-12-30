@@ -1,0 +1,42 @@
+title: diamond with stacking faults
+phases:
+- name: carbon
+  cell: [2.522, 2.522, 2.059, 90, 90, 120]
+  laue: 6/mmm
+  layers:
+  - name: A
+    centre: true
+    atoms:
+    - {label: C1, element: C, x: [-0.333333, -0.166667, -0.125], U: 0.01}
+  - name: B
+    centre: true
+    atoms:
+    - {label: C1, element: C, x: [0.333333, 0.166667, -0.125], U: 0.01}
+  stacking:
+  - from: A
+    to: A
+    p: 0.7
+    shift: [0.666667, 0.333333, 1]
+  - from: A
+    to: B
+    p: 0.3
+    shift: [0, 0, 1]
+  - from: B
+    to: A
+    p: 0.3
+    shift: [0, 0, 1]
+  - from: B
+    to: B
+    p: 0.7
+    shift: [-0.666667, -0.333333, 1]
+patterns:
+- wavelength: [1.5405, 1.5443]
+  ratio: 0.5
+  profile:
+    W: 0.02
+  background: [50]
+  limits: [10, 150]
+  phases:
+    carbon: {}
+refine:
+  free: ['carbon:scale']

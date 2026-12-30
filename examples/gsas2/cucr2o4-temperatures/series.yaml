@@ -1,0 +1,22 @@
+vary: T
+unit: K
+files: OH_*.fxye
+read: Temp (K)
+starts: start.yaml
+formulas:
+  b/c: CuCr2O4:b/CuCr2O4:c
+fits:
+- y: CuCr2O4:V
+  function: m*T + b
+- y: b/c
+  function: a + B/(1+exp(k*(T-T0)))
+  start:
+    T0: 120
+- y: b/c
+  function: a2+((Tc-T)/Tc)**n if T < Tc else d+e*T
+  start:
+    Tc: 120
+- y: b/c
+  function: d3+A*((Tc3-T)/Tc3)**n3 if T < Tc3 else d3
+  start:
+    Tc3: 125

@@ -1,0 +1,32 @@
+structure: structure.yaml
+box: [6, 6, 4]
+data:
+- kind: G
+  file: gapo4_600uamps_rmc_35.gr
+  sigma: 0.02
+  scale: [0.7, 1.4]
+  limits: [0.8, 30]
+- kind: F
+  file: gapo4_600uamps_rmc_35.fq
+  sigma: 0.02
+  scale: [0.7, 1.4]
+- kind: S
+  radiation: xray
+  file: gapo4_xray_rmc.fq
+  sigma: 0.02
+  scale: [0.7, 1.4]
+- kind: Bragg
+moves:
+  Ga: 0.05
+  P: 0.05
+  O: 0.1
+closest:
+  Ga-Ga: 2.8
+  Ga-P: 2.6
+  Ga-O: 1.2
+  P-P: 2.8
+  P-O: 1.2
+  O-O: 2.16
+bonds:
+  Ga-O: [1.2, 2.2]
+  P-O: [1.2, 2.0]

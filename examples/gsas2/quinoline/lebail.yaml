@@ -1,0 +1,30 @@
+title: Quinoli
+phases:
+- name: phase
+  cell: [7.651258, 7.74876, 12.737479, 90.0, 90.0, 90.0]
+  symmetry: P 21 21 21
+  lebail: true
+patterns:
+- file: Quinoli.gda
+  radiation: xray
+  wavelength: 1.148407
+  zero: 0.0
+  polarization: 0.01010101010101011
+  profile:
+    U: 0.003318257
+    V: -0.00071406
+    W: 0.000356709
+    X: 0.0
+    Y: 0.17
+    SHL: 0.026435623
+  background: 6
+  limits: [7.8, 36.9]
+  phases:
+    phase: {}
+  background_peaks:
+  - [19, 500, 8, 0]
+refine:
+  free:
+  - ['b[0-9]*', peak0_area]
+  - ['phase:[abc]', 'phase:beta']
+  - [W, Y, peak0_*]

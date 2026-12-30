@@ -1,0 +1,46 @@
+title: sf6_190gsas
+phases:
+- name: SF6
+  cell: [5.8793831, 5.8793831, 5.8793831, 90.0, 90.0, 90.0]
+  symmetry: I m -3 m
+  atoms:
+  - {label: S, element: S, x: [0.0, 0.0, 0.0], U: 0.0628642, occ: 1.0}
+  - {label: F, element: F, x: [0.2477201, 0.0, 0.0], U: [0.0781358, 0.2350691, 0.2350691, 0.0, 0.0, 0.0], occ: 1.0}
+patterns:
+- file: sf6_190gsas.dat
+  bank: 3
+  radiation: neutron
+  two_theta: 91.37
+  zero: -2.48
+  gsas_shape: true
+  profile:
+    difC: 6663.06
+    difA: -4.57
+    difB: 0.0
+    alpha0: 0.0
+    alpha1: 2.0
+    beta0: 0.023199292
+    beta1: 0.086428655
+    betaq: 0.0
+    sig0: 229.511186662
+    sig1: 60.025263619
+    sig2: 0.195884022
+    sigq: 0.0
+    gam0: 0.0
+    gam1: 0.01
+    gam2: 0.01
+  background: [12.350316, -0.800174, -0.4269875, 0.1469273, 0.2976973, -0.0689092, 0.1271851, -0.1282285, -0.0700852,
+    0.0979274, -0.0313172, -0.0128468, 0.0296562, -0.0457873, 0.0053755]
+  phases:
+    SF6:
+      scale: 0.02587077521
+      X: 0.066
+      Y: 6.8775202
+      S: 0.0
+  limits: [7000, 1000000.0]
+  muR: 0.0
+refine:
+  free:
+  - ['b[0-9]*', 'SF6:scale']
+  - ['b[0-9]*', 'SF6:scale', 'SF6:a']
+  - ['b[0-9]*', 'SF6:scale', 'SF6:a', 'SF6:F.x', 'SF6:F.U*', 'SF6:S.U*', 'SF6:Y', beta0, beta1, sig0, sig1, sig2]

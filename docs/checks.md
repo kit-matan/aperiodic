@@ -263,7 +263,7 @@ badly fitting reflections, which Aperiodic does not; whether that is the whole d
 
 ## Against the GSAS-II tutorials
 
-The tutorials of GSAS-II are being worked through on their own data, which are not in the repository. So far these are done: Rietveld
+The tutorials of GSAS-II are being worked through on their own data. Most of them are in [`examples/gsas2`](../examples/gsas2/README.md), ready to run. So far these are done: Rietveld
 refinement, series, magnetic structures, rigid bodies, limits, simulation and searches for k; single lines, cells, Le Bail fits,
 backgrounds, instrument profiles and calibration; the solution of structures; single crystals; area detectors, strain and texture; small angles;
 pair distribution functions; large disordered models.

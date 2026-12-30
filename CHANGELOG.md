@@ -5,6 +5,8 @@ What a user notices. The numbers before 1.0 may still bring changes of the proje
 ## 0.79.0
 
 - Prepared for the public: licence, terms of the tables of others, installation from GitHub, tests on Mac, Windows and Linux.
+- [Examples](examples/README.md): 36 tutorials of GSAS-II and 38 published SHELXL jobs with their data, a file for FullProf, and how to open the cookbook of Jana2020.
+- A pattern whose starting values lead beyond all numbers is an error that says what to do; `lines` ended in a traceback.
 - `solve` with several modulation vectors makes up to three more searches while the model does not fit; before, it depended on luck whether it was found.
 - On a Mac the window starts without a pause of many seconds. A molecule from a `.pdb` file could come out with wrong atoms; no longer.
 - Files with accented letters are read and written in the same way on Windows as elsewhere (UTF-8).

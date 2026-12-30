@@ -1,0 +1,35 @@
+structure: structure.yaml
+box: [6, 6, 4]
+data:
+- kind: S
+  radiation: xray
+  file: gapo4_xray_rmc.fq
+  sigma: 0.05
+  scale: [0.7, 1.4]
+- kind: Bragg
+moves:
+  Ga: 0.05
+  P: 0.05
+  O: 0.1
+closest:
+  Ga-Ga: 2.8
+  Ga-P: 2.6
+  Ga-O: 1.2
+  P-P: 2.8
+  P-O: 1.2
+  O-O: 2.16
+stretch:
+  Ga-O:
+    length: 1.81
+    strength: 2
+  P-O:
+    length: 1.51
+    strength: 2
+angles:
+  O-Ga-O:
+    angle: 109.5
+    strength: 2
+  O-P-O:
+    angle: 109.5
+    strength: 2
+temperature: 300

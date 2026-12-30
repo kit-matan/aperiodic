@@ -1,0 +1,9 @@
+title: S2dipyridyl
+cell: [15.8489, 5.5008, 23.1175, 90, 96.916, 90]
+radiation: xray
+wavelength: 0.71073
+data:
+  file: S2dipyridyl.fcf
+  format: cif
+symmetry: P 1
+atoms: []

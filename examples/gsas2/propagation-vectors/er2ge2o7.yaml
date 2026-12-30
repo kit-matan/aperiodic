@@ -1,0 +1,33 @@
+title: Er2Ge2O7_op2112_Ge113_0p5K
+phases:
+- name: VESTA_phase_1
+  cell: [6.77837, 6.77837, 12.32318, 90.0, 90.0, 90.0]
+  symmetry: ['x,y,z', '-x,-y,z+1/2', '-y+1/2,x+1/2,z+1/4', 'y+1/2,-x+1/2,z+3/4', '-x+1/2,y+1/2,-z+1/4', 'x+1/2,-y+1/2,-z+3/4',
+    'y,x,-z', '-y,-x,-z+1/2']
+  atoms:
+  - {label: Er1, element: Er, x: [0.8773, 0.35493, 0.1355], U: 0.0043062, occ: 1.0}
+  - {label: Ge1, element: Ge, x: [0.90666, 0.15231, 0.61955], U: 0.0041795, occ: 1.0}
+  - {label: O1, element: O, x: [0.8029, 0.1971, 0.75], U: 0.0127918, occ: 1.0}
+  - {label: O2, element: O, x: [0.0769, -0.0372, 0.6236], U: 0.0077257, occ: 1.0}
+  - {label: O3, element: O, x: [0.0586, 0.337, 0.5751], U: 0.005446, occ: 1.0}
+  - {label: O4, element: O, x: [0.6826, 0.1379, 0.5437], U: 0.0062059, occ: 1.0}
+patterns:
+- file: Er2Ge2O7_op2112_Ge113_0p5K.gss
+  radiation: neutron
+  wavelength: 2.4062686168735197
+  zero: -0.009602591470493875
+  profile:
+    U: 0.4429981263442833
+    V: -0.24640938654710498
+    W: 0.13441842836065127
+    X: 0.0
+    Y: 0.0
+    SHL: 0.09
+  background: 6
+  phases:
+    VESTA_phase_1:
+      X: 0.013786903612163474
+      Y: 0.057295779513082325
+refine:
+  free:
+  - ['b[0-9]*', 'VESTA_phase_1:scale']

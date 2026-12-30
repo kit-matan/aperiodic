@@ -1,0 +1,9 @@
+title: rubrene
+cell: [26.798, 7.1618, 14.1942, 90, 90, 90]
+radiation: neutron
+data:
+  file: rubrene_orthoC.hkl
+  format: shelx
+  wavelengths: true
+symmetry: P 1
+atoms: []

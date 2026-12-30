@@ -16,7 +16,7 @@ There are two ways.
 
 **As a program of its own.** `github.com/kit-matan/aperiodic/releases` has a disk image for Macs with Apple processors, a setup
 program for Windows and an archive for Linux (`tools/installer/build.py` makes them), with Python and all that is needed inside, detector images in HDF5 files included. Started by a double click it opens the window on the folder `Aperiodic` in your
-home folder, which it makes the first time, with two examples in it. *Quit* at the top right ends it. The program is not
+home folder, which it makes the first time, with the examples in it. *Quit* at the top right ends it. The program is not
 signed by Apple or Microsoft, so the system warns: on a Mac open it the first time with a right click and *Open*, or allow it
 in *System Settings, Privacy & Security*; on Windows choose *More info, Run anyway*. The commands below work with it too:
 

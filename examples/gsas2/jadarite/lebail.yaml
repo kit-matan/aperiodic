@@ -1,0 +1,32 @@
+title: jadarite
+phases:
+- name: jadarite
+  cell: [6.763671, 13.803794, 6.824867, 90.0, 111.072959, 90.0]
+  symmetry: P 1 21/n 1
+  lebail: true
+patterns:
+- file: 11bmb_6231.fxye
+  radiation: xray
+  wavelength: 0.413529
+  polarization: 0.01010101010101011
+  radius: 1000
+  displacement: 0.0
+  abs_width: zero
+  profile:
+    U: 0.000644904
+    V: -6.9869e-05
+    W: 3.3847e-05
+    X: 0.0
+    Y: 0.0
+    SHL: 0.0022
+  background: [158.8, -23.9, -38.6, 19.3, 25.2, -22.2]
+  limits: [2.5, 28.0]
+  phases:
+    jadarite:
+      X: 0.005
+      Y: 0.0
+refine:
+  free:
+  - ['b[0-9]*']
+  - ['b[0-9]*', 'jadarite:[abc]', 'jadarite:beta', W, 'jadarite:X']
+  - ['b[0-9]*', 'jadarite:[abc]', 'jadarite:beta', displacement, U, V, W, 'jadarite:X', 'jadarite:Y']

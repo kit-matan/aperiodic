@@ -1,0 +1,48 @@
+title: jadarite
+phases:
+- name: jadarite
+  cell: [6.7630081, 13.8018939, 6.8241673, 90.0, 111.0747166, 90.0]
+  symmetry: ['x1,x2,x3', '-x1,-x2,-x3', '-x1+1/2,x2+1/2,-x3+1/2', 'x1+1/2,-x2+1/2,x3+1/2']
+  atoms:
+  - {label: Si1, element: Si, x: [0.8338275, 0.2521982, 0.2939773], U: 0.02, occ: 1.0}
+  - {label: Na1, element: Na, x: [0.2822721, 0.9919114, 0.7544677], U: 0.02, occ: 1.0}
+  - {label: O1, element: O, x: [0.4271836, 0.3246486, 0.3865656], U: 0.02, occ: 1.0}
+  - {label: O2, element: O, x: [0.3268362, 0.9538629, 0.1445845], U: 0.02, occ: 1.0}
+  - {label: O3, element: O, x: [0.1769074, 0.1530936, 0.7123502], U: 0.02, occ: 1.0}
+  - {label: O4, element: O, x: [0.8707787, 0.0509935, 0.6235314], U: 0.02, occ: 1.0}
+  - {label: O5, element: O, x: [0.2362456, 0.8401774, 0.8589266], U: 0.02, occ: 1.0}
+  - {label: O6, element: O, x: [0.5653768, 0.2149615, 0.7894939], U: 0.02, occ: 1.0}
+  - {label: O7, element: O, x: [0.193296, 0.5908238, 0.1669156], U: 0.02, occ: 1.0}
+  - {label: O8, element: O, x: [0.1648393, 0.7793044, 0.4800345], U: 0.02, occ: 1.0}
+  - {label: B1, element: B, x: [0.7497451, 0.505059, 0.7856328], U: 0.02, occ: 1.0}
+  - {label: B2, element: B, x: [0.2371117, 0.3506999, 0.4209859], U: 0.02, occ: 1.0}
+  - {label: B3, element: B, x: [0.9500476, 0.1506967, 0.6850115], U: 0.02, occ: 1.0}
+  - {label: Li1, element: Li, x: [0.3296239, 0.6981385, 0.3691411], U: 0.02, occ: 1.0}
+patterns:
+- file: 11bmb_6231.fxye
+  radiation: xray
+  wavelength: 0.413529
+  polarization: 0.01010101010101011
+  radius: 1000
+  displacement: 0.0085961
+  abs_width: zero
+  profile:
+    U: 0.002102314
+    V: -0.00015098
+    W: 3.6514e-05
+    X: 0.0
+    Y: 0.0
+    SHL: 0.0022
+  background: [142.04358, -18.4145186, 12.2554168, 0.0493989, -7.4881766, 23.5095817]
+  limits: [2.5, 28.0]
+  phases:
+    jadarite:
+      X: 0.000944
+      Y: 0.0648691
+  zero: 0.0
+refine:
+  free:
+  - ['jadarite:scale', 'b[0-9]*', 'b[0-9]*', 'b[0-9]*']
+  - ['jadarite:*.x', 'jadarite:*.y', 'jadarite:*.z']
+  - ['jadarite:[abc]', 'jadarite:beta', W, 'jadarite:X', 'jadarite:[abc]', 'jadarite:beta', displacement, U, V,
+    W, 'jadarite:X', 'jadarite:Y', 'jadarite:*.Uiso']

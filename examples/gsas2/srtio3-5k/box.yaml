@@ -1,0 +1,25 @@
+structure: structure.yaml
+box: [6, 6, 4]
+data:
+- kind: G
+  file: srtio3_wk_5k_rmc.gr
+  sigma: 0.01
+  scale: [0.8, 1.3]
+- kind: F
+  file: srtio3_wk_5k_rmc.fq
+  sigma: 0.01
+  scale: [0.8, 1.3]
+- kind: Bragg
+moves:
+  Sr: 0.05
+  Ti: 0.05
+  O: 0.1
+closest:
+  Sr-Sr: 3
+  Sr-Ti: 2.5
+  Sr-O: 2
+  Ti-Ti: 3
+  Ti-O: 1.5
+  O-O: 2
+bonds:
+  Ti-O: [1.6, 2.4]

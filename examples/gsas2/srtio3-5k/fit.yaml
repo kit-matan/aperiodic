@@ -1,0 +1,47 @@
+title: gem05984
+phases:
+- name: STO
+  cell: [5.507253977889136, 5.507253977889136, 7.793466439857311, 90.0, 90.0, 90.0]
+  symmetry: I 4/m c m
+  atoms:
+  - {label: TI1, element: Ti, x: [0.0, 0.0, 0.0], U: 0.0016841, occ: 1.0}
+  - {label: O2, element: O, x: [0.0, 0.0, 0.25], U: [0.010711, 0.010711, 0.0016955, 0.0, 0.0, 0.0], occ: 1.0}
+  - {label: O3, element: O, x: [0.2421962, 0.2578038, 0.0], U: 0.0022437, occ: 1.0}
+  - {label: SR4, element: Sr, x: [0.5, 0.0, 0.25], U: 0.0024969, occ: 1.0}
+patterns:
+- file: gem05984.gss
+  bank: 3
+  radiation: neutron
+  two_theta: 91.37
+  zero: 6.5231543
+  gsas_shape: true
+  profile:
+    difC: 6634.838
+    difA: 4.38508879
+    difB: 0.0
+    alpha0: 0.0
+    alpha1: 2.0
+    beta0: 0.022910818
+    beta1: 0.02423653
+    betaq: 0.0
+    sig0: 14.79691736
+    sig1: 64.508628408
+    sig2: 9.866752338
+    sigq: 0.0
+    gam0: 0.0
+    gam1: 0.01
+    gam2: 0.01
+  background: [0.7268762, -0.2606154, 0.2534768, -0.1547478, 0.0625283, -0.0482978]
+  phases:
+    STO:
+      scale: 0.009299609057
+      X: 0.666
+      Y: 5.5377988
+      S: 0.0
+  muR: 0.0
+refine:
+  free:
+  - ['b[0-9]*', 'STO:scale']
+  - ['b[0-9]*', 'STO:scale', 'STO:a', 'STO:c']
+  - ['b[0-9]*', 'STO:scale', 'STO:a', 'STO:c', 'STO:Y', 'STO:*.x', 'STO:*.U*', difA, zero, beta0, beta1, sig0, sig1,
+    sig2]
