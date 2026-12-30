@@ -552,7 +552,7 @@ are those of these cells. This is checked against a sum over the atoms of the su
 
 ### Charge densities
 
-An atom of an ordinary X-ray structure can have a `multipole` block, the model of Hansen and Coppens:
+An atom of an X-ray structure can have a `multipole` block, the model of Hansen and Coppens:
 
 ```yaml
 - label: O1
@@ -576,7 +576,11 @@ An atom of an ordinary X-ray structure can have a `multipole` block, the model o
   spherical atom scatters exactly as it does without the block. `kappa` can be shared by atoms with `links`.
 - `refine` prints the charge of every atom, `fourier --type deformation` maps the density less that of
   spherical neutral atoms, and the CIF carries the parameters under names of this program's own.
-- Not for neutrons or electrons, modulated or commensurate structures, or powders with these.
+- In a modulated or commensurate structure the `axes` point to where their atoms are at each t, so the density turns with
+  the molecule, as Rekis (2027) proposes: an atom without waves of its own then has satellites as well. Take atoms of the
+  same molecule for the axes. On a special position the turn is the mean of what the symmetry of the site makes of it.
+  Without `axes` the density stays as it is. The populations themselves do not change with t. Such a model has no critical points.
+- Not for neutrons or electrons, magnetic atoms, or powders with these.
 
 ```bash
 aperiodic critical job.yaml                 # the bond critical points

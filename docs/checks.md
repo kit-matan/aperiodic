@@ -44,6 +44,7 @@ make of the cookbook's examples stands in the [manual](manual.md) beside each of
 | Orbitals of the multipole model | published Hartree-Fock energies of He, Ne and Ar, within 5e-5 |
 | Multipole form factors, l = 0 to 4 | the density itself, integrated numerically |
 | Allowed multipoles in 9 point groups | character theory |
+| Multipoles in modulated structures, axes that turn | sum over the atoms of the supercell, each with its own axes, for q = c*/3 as incommensurate (1e-5 of the strongest) and commensurate (1e-9); finite differences; four special positions |
 | Deformation map | the density of the model less that of spherical atoms |
 | Hirshfeld atoms: the sum of the atoms of urea (PBE0/def2-SVP) | the exact transform of the molecule's density, from PySCF's integrals: within 0.0014 e of 32 up to sin(theta)/lambda = 1.2 |
 | Hirshfeld atoms: structure factors of a molecule on m m 2 | the exact transform of both molecules of the cell; the same crystal in P 1, where every atom is calculated |

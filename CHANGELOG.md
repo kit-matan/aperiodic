@@ -4,11 +4,14 @@ What a user notices. The numbers before 1.0 may still bring changes of the proje
 
 ## 0.80.0
 
-Methods from papers of 2024 to 2026:
+Methods from papers of 2024 to 2027:
 
 - `fit-check` tells whether more than chance is at work in a crystal: the wR2 that the esds of the data allow, the share of the weights, and which way the differences go.
 - `cross-section`: a refined neutron powder pattern in barn per steradian, by the scale of its own Bragg reflections.
 - `spin` finds bands that split in waves up to the ninth order (h, j and l waves); before, up to the sixth.
+- Atoms with a `multipole` block can be modulated. Their densities turn with the molecule from cell to cell.
+
+Corrected: refining an atom with multipoles in a commensurate structure ended in a traceback.
 
 ## 0.79.0
 

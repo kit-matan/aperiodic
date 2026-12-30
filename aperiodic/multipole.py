@@ -13,11 +13,17 @@ The core and the valence shell are the non-relativistic Hartree-Fock orbitals of
 of the neutral atom has beyond their sum is added to the core, so that a neutral spherical atom
 scatters as it does without a multipole block. The densities in direct space (`density`, from
 radial.npz) are the Hartree-Fock ones without that small remainder.
+
+In a modulated structure the axes point to where the other atoms are at each t, so the density
+turns with the molecule, and the form factor belongs under the integral over x4 (T. Rekis, Acta
+Cryst. A83 (2027) 1). A turn mixes the functions of one l, so the integral is one of plane waves
+again for each pair of them.
 """
 from __future__ import annotations
 
+import copy
 import re
-from functools import lru_cache
+from functools import cache, lru_cache
 from math import factorial
 from pathlib import Path
 
@@ -66,10 +72,25 @@ def _sphere(lmax):
     return v, np.linalg.pinv(angular(v, lmax))
 
 
+@cache
+def _spins(lmax):
+    """dD/d(angle) at rest for the turns about x, y and z."""
+    out, h = [], 1e-4
+    for k in range(3):
+        c, s = np.cos(h), np.sin(h)
+        R = np.eye(3)
+        a, b = (k + 1) % 3, (k + 2) % 3
+        R[a, a], R[b, b], R[a, b], R[b, a] = c, c, -s, s
+        out.append((rotation(R, lmax) - rotation(R.T, lmax)) / (2 * s))
+    return out
+
+
 def rotation(R, lmax):
-    """D with P' = D P for the density turned by R (which may be improper)."""
+    """D with P' = D P for the density turned by R (which may be improper), or by each of many."""
     v, inverse = _sphere(lmax)
-    return inverse @ angular(v @ np.asarray(R, float), lmax)
+    R = np.asarray(R, float)
+    turned = angular((v @ R).reshape(-1, 3), lmax)
+    return inverse @ turned.reshape(*R.shape[:-2], len(v), -1)
 
 
 def _about(axis, order, improper=False):
@@ -323,31 +344,113 @@ class Multipole:
         return self.electrons - self.Pv - (self.P[0] if len(self.P) else 0)
 
     # Local axes
-    def orient(self, structure, i):
-        """Put the axes along the present positions; rows of `frame` are x, y, z."""
-        if not self.axes or self.lmax < 1:
-            return
+    def _seen(self, structure, i, op, n):
+        """The two targets under an operation that leaves the atom where it is: of each its number,
+        or None for a point, and the superspace operation (R, v) that brings it there."""
         from .riding import parse_atom
-        v, frame = [], structure.frame(structure.atoms[i])
+        frame, out = structure.frame(structure.atoms[i]), []
+        size = 3 + frame.group.d
+
+        def whole(shift):
+            return np.concatenate([shift, np.zeros(size - 3)])
         for target in self.axes.values():
+            R, v = op.R.astype(float), op.v - whole(n)
             if isinstance(target, (list, tuple)):
-                point = np.asarray(target, float)
+                out.append((None, np.asarray(target, float), R, v))
             else:
-                k, op, n = parse_atom(structure, target)
+                k, other, m = parse_atom(structure, target)
                 structure.alone([i, k], self.where)
-                op = frame.group.operations[op]
-                point = op.R3 @ structure.atoms[k].x + op.v[:3] + n
-            v.append((point - structure.atoms[i].x) @ frame.cell.direct)
-        first = v[0] / max(np.linalg.norm(v[0]), 1e-12)
-        second = v[1] - (v[1] @ first) * first
-        if np.linalg.norm(v[0]) < 0.1 or np.linalg.norm(second) < 0.02 * np.linalg.norm(v[1]):
+                other = frame.group.operations[other]
+                out.append((k, None, R @ other.R, R @ (other.v + whole(m)) + v))
+        return out
+
+    def _triad(self, structure, i, seen, x4=None, atoms=None):
+        """The axes in rows from the average positions, or for each of the points x4 of the atom
+        from the places of that moment. `atoms`: others in place of the structure's."""
+        atoms = structure.atoms if atoms is None else atoms
+        atom = atoms[i]
+        frame, v = structure.frame(atom), []
+        for k, point, R, shift in seen:
+            x = R[:3, :3] @ (atoms[k].x if point is None else point) + shift[:3]
+            to = (x - atom.x)[None]
+            if x4 is not None:
+                q = frame.group.vectors
+                if point is None:
+                    there = np.hstack([np.tile(x, (len(x4), 1)), x4 + q @ (x - atom.x)])
+                    before = (there - shift) @ np.linalg.inv(R).T
+                    to = to + structure.displacement(atoms[k], before[:, 3:]) @ R[:3, :3].T
+                to = to - structure.displacement(atom, x4)
+            v.append(to @ frame.cell.direct)
+        length = np.linalg.norm(v[0], axis=1, keepdims=True)
+        first = v[0] / np.maximum(length, 1e-12)
+        second = v[1] - (v[1] * first).sum(1, keepdims=True) * first
+        size = np.linalg.norm(second, axis=1, keepdims=True)
+        if length.min() < 0.1 or (size < 0.02 * np.linalg.norm(v[1], axis=1, keepdims=True)).any():
             raise ValueError(f"{self.where}: the axes need two directions apart from each other")
         a, b = ("xyz".index(k) for k in self.axes)
-        F = np.zeros((3, 3))
-        F[a], F[b] = first, second / np.linalg.norm(second)
+        F = np.zeros((len(first), 3, 3))
+        F[:, a], F[:, b] = first, second / size
         c = 3 - a - b
-        F[c] = np.cross(F[(c + 1) % 3], F[(c + 2) % 3])
-        self.frame = F
+        F[:, c] = np.cross(F[:, (c + 1) % 3], F[:, (c + 2) % 3])
+        return F
+
+    def orient(self, structure, i):
+        """Put the axes along the present positions; rows of `frame` are x, y, z."""
+        self.turns = False
+        if not self.axes or self.lmax < 1:
+            return
+        modulated = structure.group.modulated
+        places = structure.stabilisers[i] if modulated else \
+            [(structure.frame(structure.atoms[i]).group.operations[0], np.zeros(3))]
+        self.seen = [self._seen(structure, i, op, n) for op, n in places]
+        self.average = [self._triad(structure, i, s)[0] for s in self.seen]
+        self.frame = self.average[0]
+        self.turns = modulated and any(
+            len(structure.atoms[k].disp) for k in [i, *(s[0] for s in self.seen[0])]
+            if k is not None)
+
+    def _axes(self, structure, i, x4, atoms=None):
+        """The axes in rows at each of the points x4 of the atom.
+
+        On a special position the site symmetry sees them in several ways, which differ if it does
+        not leave their atoms in place; the turn from the average is the mean of all."""
+        seen = [(s, G if atoms is None else self._triad(structure, i, s, atoms=atoms)[0])
+                for s, G in zip(self.seen, self.average)]
+        a, _, b = np.linalg.svd(sum(G.T @ self._triad(structure, i, s, x4, atoms)
+                                    for s, G in seen))
+        return seen[0][1] @ a @ b
+
+    def turning(self, structure, i, x4):
+        """D for each of the points x4 of the atom: P' = D P in the axes of the average."""
+        F = self._axes(structure, i, np.reshape(x4, (-1, structure.group.d)))
+        return rotation(self.frame @ np.swapaxes(F, 1, 2), self.lmax)
+
+    def leaning(self, structure, i, x4):
+        """How the axes at the points x4 follow the coordinates and waves of the atoms that they
+        are made of: (atom, number of its parameter, turn about the axes of the average)."""
+        x4 = np.reshape(x4, (-1, structure.group.d))
+        F, step, out = self._axes(structure, i, x4), 1e-5, []
+        locked = structure.frame(structure.atoms[i]).group.commensurate
+        for k in dict.fromkeys([i, *(s[0] for s in self.seen[0] if s[0] is not None)]):
+            atom = structure.atoms[k]
+            p, waves = atom.get(), 4 + len(atom.U) + len(atom.anharmonic)
+            for j in [1, 2, 3, *range(waves, waves + atom.disp.size)]:
+                ends = []
+                for h in (step, -step):
+                    other = copy.copy(atom)
+                    other.multipole = None
+                    q = p.copy()
+                    q[j] += h
+                    other.set(q)
+                    at = x4
+                    if locked and k == i and j < 4:      # the section moves with the atom
+                        at = x4 + h * structure.frame(atom).group.vectors[:, j - 1]
+                    ends.append(self._axes(structure, i, at, [
+                        other if n == k else a for n, a in enumerate(structure.atoms)]))
+                A = np.swapaxes(F, 1, 2) @ (ends[1] - ends[0]) / (2 * step)
+                A = self.frame @ A @ self.frame.T        # the density goes against the frame's f(Rk)
+                out.append((k, j, np.stack([A[:, 2, 1], A[:, 0, 2], A[:, 1, 0]], axis=1)))
+        return out
 
     def image(self, p, R):
         """The parameters `p` of this block after the Cartesian map R of the atom onto itself."""
@@ -422,20 +525,53 @@ class Multipole:
         dJ = [-s * k / self.kappa1**2 for _, s in J]
         return core, f, -self.Pv * slope * stol / self.kappa**2, [j for j, _ in J], dJ
 
+    def _functions(self, radial, cartesian):
+        """For each population its share of f and that share's slope by kappa1."""
+        *_, J, dJ = radial
+        local = cartesian @ self.frame.T
+        size = np.linalg.norm(local, axis=1, keepdims=True)
+        d = angular(np.divide(local, size, out=np.tile([0, 0, 1.0], (len(local), 1)),
+                              where=size > 1e-12), self.lmax)
+        ls = np.array([l for l, _, _ in MOMENTS[:len(self.P)]])
+        front = 4 * np.pi * 1j ** ls * d
+        return front * np.stack(J, axis=1)[:, ls], front * np.stack(dJ, axis=1)[:, ls]
+
     def factor(self, radial, cartesian, derivatives=False):
         """f without dispersion for Cartesian scattering vectors, and its derivatives."""
-        core, val, by_kappa, J, dJ = radial
+        core, val, by_kappa, *_ = radial
         f = (core + self.Pv * val).astype(complex)
         columns = [val, by_kappa]
         if len(self.P):
-            local = cartesian @ self.frame.T
-            size = np.linalg.norm(local, axis=1, keepdims=True)
-            d = angular(np.divide(local, size, out=np.tile([0, 0, 1.0], (len(local), 1)),
-                                  where=size > 1e-12), self.lmax)
-            ls = np.array([l for l, _, _ in MOMENTS[:len(self.P)]])
-            front = 4 * np.pi * 1j ** ls * d
-            basis = front * np.stack(J, axis=1)[:, ls]
+            basis, steep = self._functions(radial, cartesian)
             f = f + basis @ self.P
             if derivatives:
-                columns += [(front * np.stack(dJ, axis=1)[:, ls]) @ self.P, *basis.T]
+                columns += [steep @ self.P, *basis.T]
         return f, np.stack(columns, axis=1).astype(complex) if derivatives else None
+
+    def turned(self, radial, cartesian, D):
+        """f for each scattering vector and each turn D, and a function that gives the derivatives
+        of sum_j f_j E_j from the weights E of the turns."""
+        core, val, by_kappa, *_ = radial
+        basis, steep = self._functions(radial, cartesian)
+        P = D @ self.P
+        f = (core + self.Pv * val)[:, None] + basis @ P.T
+
+        def slopes(E):
+            whole = E.sum(1)
+            out = np.zeros((len(E), 3 + len(self.P)), complex)
+            out[:, 0], out[:, 1] = val * whole, by_kappa * whole
+            out[:, 2] = (steep * (E @ P)).sum(1)
+            for l in range(self.lmax + 1):               # only these mix
+                rows = slice(l * l, (l + 1) ** 2)
+                mixed = (E @ D[:, rows, rows].reshape(len(D), -1)).reshape(len(E), 2 * l + 1, -1)
+                out[:, 3 + l * l:3 + (l + 1) ** 2] = np.einsum("nk,nkm->nm", basis[:, rows], mixed)
+            return out
+
+        def leans(E, W):
+            """The same for turns about the axes of the average, W (turns, 3, parameters)."""
+            out = np.zeros((len(E), W.shape[2]), complex)
+            for L, w in zip(_spins(self.lmax), W.transpose(1, 0, 2)):
+                out += np.einsum("nk,nkp->np", basis, np.stack(
+                    [E @ (q[:, None] * w) for q in (P @ L.T).T], axis=1))
+            return out
+        return f, slopes, leans

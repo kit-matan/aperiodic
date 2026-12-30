@@ -1164,7 +1164,7 @@ with <code>commensurate: {t0: ...}</code> each subsystem is summed over its own 
 are those of these cells. This is checked against a sum over the atoms of the supercell, not against a Jana example
 (there is none among them).</p>
 <h3 id="charge-densities">Charge densities</h3>
-<p>An atom of an ordinary X-ray structure can have a <code>multipole</code> block, the model of Hansen and Coppens:</p>
+<p>An atom of an X-ray structure can have a <code>multipole</code> block, the model of Hansen and Coppens:</p>
 <pre><code class="language-yaml">- label: O1
   element: O
   x: [0.41, 0.62, 0.14]
@@ -1186,7 +1186,11 @@ are those of these cells. This is checked against a sum over the atoms of the su
   spherical atom scatters exactly as it does without the block. <code>kappa</code> can be shared by atoms with <code>links</code>.</li>
 <li><code>refine</code> prints the charge of every atom, <code>fourier --type deformation</code> maps the density less that of
   spherical neutral atoms, and the CIF carries the parameters under names of this program's own.</li>
-<li>Not for neutrons or electrons, modulated or commensurate structures, or powders with these.</li>
+<li>In a modulated or commensurate structure the <code>axes</code> point to where their atoms are at each t, so the density turns with
+  the molecule, as Rekis (2027) proposes: an atom without waves of its own then has satellites as well. Take atoms of the
+  same molecule for the axes. On a special position the turn is the mean of what the symmetry of the site makes of it.
+  Without <code>axes</code> the density stays as it is. The populations themselves do not change with t. Such a model has no critical points.</li>
+<li>Not for neutrons or electrons, magnetic atoms, or powders with these.</li>
 </ul>
 <pre><code class="language-bash">aperiodic critical job.yaml                 # the bond critical points
 aperiodic critical job.yaml --all           # ring and cage points too
