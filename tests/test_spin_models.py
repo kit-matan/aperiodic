@@ -27,6 +27,10 @@ CRYSTALS = {
     "MnO": ([4.44, 4.44, 4.44, 90, 90, 90], "F m -3 m", {"Mn": [0, 0, 0], "O": [.5, .5, .5]}),
     "LaMnO3": ([5.74, 7.69, 5.54, 90, 90, 90], "P n m a",
                {"Mn": [0, 0, .5], "La": [.05, .25, -.01]}),
+    "CoSO4": ([8.6, 6.7, 4.74, 90, 90, 90], "P n m a", {"Co": [0, 0, 0], "S": [.18, .25, .45]}),
+    "DyB4": ([7.1, 7.1, 4.0, 90, 90, 90], "P 4/m b m", {"Dy": [.319, .819, 0]}),
+    "DyB4 lower": ([7.1, 7.1, 4.0, 90, 90, 90], "P b a m", {"Dy": [.319, .819, 0]}),
+    "CsCoCl3": ([7.2, 7.2, 6.03, 90, 90, 120], "P 63/m m c", {"Co": [0, 0, 0]}),
     "two": ([6.1, 6.1, 9.3, 90, 90, 90], "P 4/m m m", {"Fe": [0, 0, 0], "Cr": [.5, .5, .2]}),
     "none": ([6.1, 7.2, 8.3, 81, 97, 104], "P -1", {"Fe": [.1, .2, .3]})}
 HALVES = [[.5, 0, 0], [0, .5, 0]]
@@ -53,42 +57,88 @@ def fixed(model):
 
 
 # Published --------------------------------------------------------------------------------------
+def published(model):
+    """Their magnetic groups with the axis of the moments, or the normal of their plane."""
+    out = []
+    for t in model.published:
+        axis = t.direction if model.dimension < 3 else None
+        out.append((number(t), axis is not None and [tuple(v) for v in (
+            [0, 0, 1], [0, 1, 0], [1, 2, 0]) if same_axis(model.family, axis, v)]))
+    return sorted((n, a[0]) if a else n for n, a in out)
+
+
+def same_axis(f, a, uvw):
+    b = np.array(uvw, float) @ f.structure.cell.direct
+    return any(abs(a @ R @ b) > (1 - 1e-6) * np.linalg.norm(b) for R in f.R)
+
+
 def test_mnte():
-    """Two collinear ones; the antiferromagnet has three directions, one of which is the measured
-    magnetic group Cmcm."""
+    """Their section VI.A: two spin groups, each with moments along <001>, <010> and <120>."""
     antiferro, ferro = sorted(family("MnTe").models([1]), key=lambda m: m.net)
     assert (antiferro.net, antiferro.index, ferro.net, ferro.index) == (False, 2, True, 1)
-    assert fixed(antiferro) == ["194.268", "63.457", "63.462"]
+    c, b, across = (0, 0, 1), (0, 1, 0), (1, 2, 0)
+    assert published(antiferro) == [("194.268", c), ("63.457", b), ("63.462", across)]
+    assert [n for n, _ in published(ferro)] == ["194.270", "63.463", "63.464"]
 
 
 def test_mn3sn():
-    """One spin group with moments at 120 degrees: four directions in the basal plane, among them
-    63.463 and 63.464 of the measured structures, and four with the plane upright, which leave an
-    angle free: eight, as published."""
+    """Their section VI.B: "three, three, eight, and eight", 22 together; the group with P2_1/m has
+    63.463 and 63.464 of the measured structures and leaves four with an angle free."""
     f = family("Mn3Sn")
     assert [len(f.models([d])) for d in (1, 2, 3)] == [2, 3, 4]
-    model = next(m for m in f.models([2]) if m.index == 6 and all(
-        f.det[g] == 1 or (f.operations[g][0] == -np.eye(3)).all() or f.det[g] == -1
-        for g in m.kernel) and any((f.operations[g][0] == -np.eye(3)).all() for g in m.kernel))
+    single = [m for d in (1, 2) for m in f.models([d]) if len(m.basis) == 1]
+    assert [len(m.published) for m in single] == [3, 3, 8, 8]
+    model, = [m for m in single if m.dimension == 2
+              and any((f.operations[g][0] == -np.eye(3)).all() for g in m.kernel)]
+    c, b, across = (0, 0, 1), (0, 1, 0), (1, 2, 0)
+    assert published(model) == sorted([
+        ("194.268", c), ("194.269", c), ("63.463", c), ("63.464", c),
+        ("15.85", b), ("15.89", b), ("12.58", across), ("12.62", across)])
     assert fixed(model) == ["194.268", "194.269", "63.463", "63.464"]
-    upright = [t for t in model.turned if t.free and abs(t.direction[2]) < 1e-6]
-    assert len(upright) == 4
-    m = model.turned[0].moments()
+    m = model.published[0].moments()
     assert np.allclose(np.linalg.norm(m, axis=1), 1)
     angles = m @ m.T
     assert np.allclose(np.sort(angles.ravel()), np.sort([1.] * 12 + [-.5] * 24))
 
 
 def test_cota3s6():
-    """Cells of four: six spin groups that are not coplanar, two in 2a, 2b, c with P1 and P2_1
-    and four in a, b, 4c; the second has the magnetic group 150.27 of the measured one."""
+    """Their section VI.C: in cells of four six spin groups that are not coplanar, P1 and P2_1 in
+    2a, 2b, c and four with P3 in a, b, 4c; three directions of the second, 150.27 the measured."""
     st = crystal("CoTa3S6")
     flat = family("CoTa3S6", HALVES).models([3])
     assert sorted(len(m.kernel) for m in flat) == [1, 2]
-    assert len(Family(st, ["Co"], np.diag([1., 1, 4])).models([3])) == 4
+    long = Family(st, ["Co"], np.diag([1., 1, 4])).models([3])
+    assert [len(m.kernel) for m in long] == [3] * 4
     model = max(flat, key=lambda m: len(m.kernel))
-    assert set(fixed(model)) == {"149.23", "150.27", "20.33"}
+    assert published(model) == ["149.23", "150.27", "20.33"]
     assert abs(model.pattern().sum(axis=0)).max() < 1e-9
+    # Two patterns have 20.33: the second is named as such.
+    twice, = [t for t in model.turned if not t.free and t.like]
+    assert number(twice) == number(twice.like) == "20.33" and not twice.published
+
+
+def test_structures_of_one_pattern():
+    """Their figures 5 to 7: CoSO4 has four, the ferromagnet and three antiferromagnets; DyB4
+    three, one of which turns by 90 degrees, and five with those of the lower group P b a m; CsCoCl3
+    a helix with a cell of three and all rotations of the crystal."""
+    def single(name, **more):
+        f = family(name, **more)
+        return [m for d in (1, 2, 3) for m in f.models([d]) if len(m.basis) == 1]
+    cobalt = single("CoSO4")
+    assert [(m.dimension, m.net) for m in sorted(cobalt, key=lambda m: m.net)] == \
+        [(1, False)] * 3 + [(1, True)]
+    high = single("DyB4")
+    assert sorted((m.dimension, m.net) for m in high) == [(1, False), (1, True), (2, False)]
+    signs = {tuple(np.round(m.pattern()[:, 0] * m.pattern()[0, 0]).astype(int))
+             for m in high if m.dimension == 1}
+    low = {tuple(np.round(m.pattern()[:, 0] * m.pattern()[0, 0]).astype(int))
+           for m in single("DyB4 lower")}
+    assert signs < low and len(high) + len(low - signs) == 5
+    helix = [m for m in family("CsCoCl3", [[THIRD, THIRD, 0]]).models([2]) if len(m.basis) == 1]
+    assert helix and all(len(m.family.operations) == 3 * 24 for m in helix)
+    for m in helix:
+        dots = np.round(m.pattern() @ m.pattern().T, 6)
+        assert set(abs(dots).ravel()) <= {1, .5} and (dots == -.5).any()
 
 
 def test_mno():

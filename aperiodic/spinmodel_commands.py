@@ -47,7 +47,8 @@ def spin_models(args):
         for model in found:
             number += 1
             model.name = str(number)
-            turned = [(t, t.missing(seen)) for t in model.turned if args.angles or not t.between]
+            turned = [(t, t.missing(seen)) for t in model.turned
+                      if args.angles or t.published or not t.between]
             between = len(model.turned) - len(turned)
             if all(lost for _, lost in turned):
                 refused += 1
@@ -59,6 +60,8 @@ def spin_models(args):
             for n, (t, lost) in enumerate(turned, 1):
                 t.name = f"{number}.{n}"
                 print(f"       {t.name:6s} {_group(t, st)}, {_how(t, st.cell)}"
+                      + (f"; the magnetic group of {t.like.name} again" if t.like and t.like.name
+                         else "")
                       + (f"; not possible, nothing at {_places(lost)}" if lost else "")
                       + _absences(absent, t.missing(absent)))
                 if folder and not lost:

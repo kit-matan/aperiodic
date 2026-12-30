@@ -17,8 +17,11 @@ keeps the group. These are listed first (`Turned`). Then come the groups that le
 free: along the way from one of the former to the next, or all there is if there are none.
 
 After Nomoto, Shinohara, Watanabe and Arita, Phys. Rev. X (2026), doi 10.1103/8n3w-h2t1; found
-here by numbers from the permutations, without tables. More than there, the group may be that of
-one arm of a star, several sites may order together, and directions that stay free are named.
+here by numbers from the permutations, without tables. Their list of directions is another one:
+for each axis of a rotation as the line or the normal of the plane, or for moments in space as a
+whole, the magnetic groups that are in no larger one, each once (`SpinModel.published`). Both lists
+are shown. More than there, the group may be that of one arm of a star, and several sites may
+order together.
 """
 from __future__ import annotations
 
@@ -163,19 +166,27 @@ class SpinModel:
     def turned(self):
         return _turned(self)
 
+    @property
+    def published(self):
+        """The directions of the method of Nomoto and others alone."""
+        return [t for t in self.turned if t.published]
+
 
 @dataclass
 class Turned:
     """A pattern with its directions in the crystal: `Q` (3, dimension), whose columns are the
     directions of `D` along x, y and z; `kept` [(number, time)] the operations of its magnetic
     group; `free`: 0, or the number of angles that no symmetry determines, with `about` the axis if
-    it is one; `between`: a turn by that angle passes one of the directions without."""
+    it is one; `between`: a turn by that angle passes one of the directions without; `published`: in
+    the list of Nomoto and others; `like`: an earlier one with the same magnetic group."""
     model: SpinModel
     Q: np.ndarray
     kept: list
     free: int = 0
     about: np.ndarray = None
     between: bool = False
+    published: bool = False
+    like: "Turned" = None
     name: str = ""
 
     def moments(self, sizes=None):
@@ -322,6 +333,26 @@ class Family:
             m = sum(self.atom[j] == self.atom[i] for j in self.first if j <= i)
             self.labels.append(self.atom[i] + (f"({m})" if n > 1 else ""))
 
+    @cached_property
+    def conjugate(self):
+        """[a, g]: the number of the operation a g a^-1."""
+        back, fine = np.linalg.inv(self.rows), 60480
+        W, v = (np.array(o) for o in zip(*self.operations))
+        W = np.round(W).astype(int)
+        rotation = {w.tobytes(): n for n, w in enumerate(np.unique(W, axis=0))}
+
+        def key(w, t):
+            t = np.round(_modulo(t @ back) * fine).astype(np.int64) % fine
+            n = np.array([rotation[x.tobytes()] for x in w])
+            return ((n * fine + t[:, 0]) * fine + t[:, 1]) * fine + t[:, 2]
+        known = key(W, v)
+        order = np.argsort(known)
+        out = np.empty((len(W), len(W)), int)
+        for a in range(len(W)):
+            w = np.round(W[a] @ W @ np.linalg.inv(W[a])).astype(int)
+            out[a] = order[np.searchsorted(known[order], key(w, v @ W[a].T + v[a] - w @ v[a]))]
+        return out
+
     # Representations
     @cached_property
     def irreducible(self):
@@ -455,7 +486,104 @@ def _turned(model):
         t = Turned(model, Q[:, :model.dimension], kept, *free)
         if not any(_same(t, other) for other in out):
             out.append(t)
-    return sorted(out, key=lambda t: (t.free, -len(t.kept)))
+    for t in _published(model, proper, out):
+        n = next((n for n, other in enumerate(out) if _same(t, other)), None)
+        if n is None:
+            out.append(t)
+        elif out[n].free:                                # at the angle of that list
+            t.between, out[n] = out[n].between, t
+        out[n if n is not None else -1].published = True
+    out.sort(key=lambda t: (t.free, not t.published, -len(t.kept)))
+    classes = [_class(t) for t in out]
+    for n, t in enumerate(out):
+        t.like = next((o for o, c in zip(out[:n], classes) if classes[n] & c), None)
+    return out
+
+
+# The directions of Nomoto and others
+def _published(model, proper, found):
+    rotations = [_axis(R)[0] for R in proper if np.trace(R) < 3 - 1e-6]
+    if model.dimension == 3 or not rotations:
+        return _largest(found) if rotations else []
+    axes = []
+    for n in _different(rotations):
+        if not any(abs(n @ R @ o) > 1 - 1e-6 for o in axes for R in proper):
+            axes.append(n)
+    if model.dimension == 1:
+        return [t for t in found if not t.free and any(abs(t.Q[:, 0] @ R @ n) > 1 - 1e-6
+                                                       for n in axes for R in proper)]
+    # a mirror in the plane that commutes with D makes the two senses of a pattern one
+    mirror = any(abs(D[0, 1]) > 1e-6 or abs(D[0, 0] - D[1, 1]) > 1e-6 for D in model.D)
+    one_sense = not mirror or _reducible(model.D)
+    out = []
+    for n in axes:
+        senses = [_planes(model, proper, s * n) for s in (1, -1)]
+        for some in [senses[0] + senses[1]] if one_sense else senses:
+            out += _largest(some)
+    return out
+
+
+def _reducible(D):
+    """Do matrices in the plane have lines that all of them keep?"""
+    A = np.einsum("gji,jk,gkl->il", D, np.array([[.3, .7], [.7, -.4]]), D) / len(D)
+    return np.ptp(np.linalg.eigvalsh(A)) > 1e-6
+
+
+def _planes(model, proper, n):
+    """Coplanar moments across the axis n, at the angles where operations come in."""
+    x = _in_plane(model.family, n)
+    frame = np.array([x, np.cross(n, x), n]).T
+    inside = np.einsum("ji,gjk,kl->gil", frame, proper, frame)
+    keeps = abs(abs(inside[:, 2, 2]) - 1) < 1e-6
+    angles = []
+    for D, R in zip(model.D[keeps], inside[keeps]):
+        for time in (1, -1):                             # time D is R, turned by the angle
+            r = time * R[:2, :2]
+            if np.linalg.det(D) < 0 and np.linalg.det(r) < 0:
+                a = (np.arctan2(r[1, 0], r[0, 0]) - np.arctan2(D[1, 0], D[0, 0])) / 2
+                a = np.mod(a + 1e-7, np.pi) - 1e-7
+                if all(abs(a - b) > 1e-5 for b in angles):
+                    angles.append(a)
+    out = []
+    for a in angles or [None]:
+        Q = frame @ about([0, 0, 1], a or 0.)
+        if a is None:
+            Q = _best_angle(model, n, Q)
+        kept = _kept(model, proper, Q)
+        turns = [_axis(proper[g])[0] for g, _ in kept if np.trace(proper[g]) < 3 - 1e-6]
+        free = 3 if not turns else int(len(_different(turns)) == 1)
+        out.append(Turned(model, Q[:, :2], kept, free, turns[0] if free == 1 else None))
+    return out
+
+
+def _kept(model, proper, Q):
+    out = []
+    for g, D in enumerate(model.D):
+        for third in (1, -1):
+            S = np.block([[D, np.zeros((2, 1))], [np.zeros((1, 2)), np.array([[third]])]])
+            time = int(round(np.linalg.det(S)))
+            if abs(Q @ S @ Q.T * time - proper[g]).max() < 1e-5:
+                out.append((g, time))
+    return out
+
+
+def _largest(turned):
+    """Those whose magnetic group is in no larger one of the list, each group once."""
+    classes = [_class(t) for t in turned]
+    out = []
+    for n, t in enumerate(turned):
+        own = next(iter(classes[n]))
+        if any(own < o for c in classes for o in c) or \
+                any(own in c for c in classes[:n]):
+            continue
+        out.append(t)
+    return out
+
+
+def _class(turned):
+    """The magnetic group and all into which operations of the crystal take it."""
+    table = turned.model.family.conjugate
+    return {frozenset((int(row[g]), time) for g, time in turned.kept) for row in table}
 
 
 def _lines(model, proper):
