@@ -242,9 +242,32 @@ def test_only_chance_is_left():
     assert abs(s.excess_z) < 2
 
 
+@pytest.mark.parametrize("above, below, excess, z", [
+    (3778, 2159, .27, 21.01), (14732, 9004, .24, 37.18),    # Henn et al. (2026), Table 1
+    (2390, 2417, -.01, -.39), (2517, 2290, .05, 3.27),      # Henn (2025), Table 2
+    (2495, 2332, .03, 2.35)])                               # 163 more of 4827, Henn et al. (2026)
+def test_the_published_numbers_of_the_excess(above, below, excess, z):
+    zeta = np.r_[np.full(above, .8), np.full(below, -.8)]
+    s = systematic(zeta + 5, 0 * zeta + 5, zeta * 0 + 1, zeta * 0 + 1, 0)
+    assert s.excess == pytest.approx(excess, abs=.006)
+    assert s.excess_z == pytest.approx(z, abs=.006)
+
+
+def test_the_published_example_of_the_weights():
+    """Henn (2025): Io = 50 and -50 with an esd of 10 where nothing is expected, b = 10."""
+    r = Refinement(crystal(n=2, U=0.03), Reflections.make(
+        np.array([[1, 0, 0], [0, 1, 0]]), np.array([50.0, -50.0]), np.array([10.0, 10.0])),
+        weights=(0.0, 10.0))
+    r.extra["scale"] = 1.0
+    zeta = r.data.I * np.sqrt(r._weights(np.zeros(2)))
+    assert zeta == pytest.approx([3.06, -5.00], abs=.005)
+
+
 def test_an_offset_shows_in_the_mean():
-    """As in the simulations of Henn et al. (2026): the sign of the offset, and as much for both."""
+    """As in the simulations of Henn et al. (2026): the sign of the offset, and as much for both;
+    the number of differences above the model goes the same way."""
     z = [simulated(v)[0] for v in (-.2, .2)]
+    assert z[0].excess < 0 < z[1].excess
     assert z[0].mean_z < -3 and z[1].mean_z > 3 and z[1].mean == pytest.approx(-z[0].mean, rel=.35)
 
 

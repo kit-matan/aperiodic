@@ -96,6 +96,63 @@ def test_against_the_supercell(symmetry):
     assert abs(held - expected).max() > .02 * abs(expected).max()
 
 
+def test_a_rigid_body_by_the_published_integral():
+    """Equations 3 to 5 and 9 of T. Rekis, Acta Cryst. A83 (2027), written out with 64 nodes of
+    Gauss and Legendre: a molecule that swings by 20 degrees and moves by .02 and .03 of the cell,
+    as in the paper's example, about an axis in no special direction."""
+    st, H = model(q=(.14, .29, .11)), indices(80)
+    H[:, 3] = np.arange(80) % 7 - 3
+    direct, q = st.cell.direct, np.asarray(st.group.q)
+    basic = [a.x.copy() for a in st.atoms]
+    centre, axis = np.mean(basic, axis=0), np.array([.3, -.5, .8])
+    axis /= np.linalg.norm(axis)
+
+    def turn(t):
+        a, K = np.radians(-20) * np.sin(2 * np.pi * t), np.cross(np.eye(3), -axis)
+        return np.eye(3) + np.sin(a) * K + (1 - np.cos(a)) * K @ K
+
+    def place(x, t):
+        new = turn(t) @ ((x - centre) @ direct) @ np.linalg.inv(direct)
+        return centre + new + np.array([.02, .03, 0]) * np.sin(2 * np.pi * t)
+
+    # the program gets the average places and the first six harmonics of the motion
+    t = np.arange(64) / 64
+    for a, x in zip(st.atoms, basic):
+        path = np.array([place(x, v) for v in t])
+        a.x[:] = path.mean(0)
+        a.U[:] = .02 if a.isotropic else [.02, .02, .02, *(
+            .02 * np.array([(st.cell.reciprocal @ st.cell.reciprocal.T)[i, j]
+                            / st.cell.reciprocal_lengths[i] / st.cell.reciprocal_lengths[j]
+                            for i, j in ((0, 1), (0, 2), (1, 2))]))]
+        waves = []
+        for n in range(1, 7):
+            c = 2 * (path * np.exp(-2j * np.pi * n * (t + q @ a.x))[:, None]).mean(0)
+            waves.append([-c.imag, c.real])
+        a.disp = np.array(waves)
+    st._orient()
+    found = st.structure_factors(H)[0]
+
+    K = H[:, :3] + H[:, 3:] * q
+    k = st.cell.cartesian_q(K)
+    s = np.linalg.norm(k, axis=1) / 2
+    nodes, w = np.polynomial.legendre.leggauss(64)
+    pole, F = st.atoms[0].multipole, np.zeros(len(H), complex)
+    to = [(x - basic[0]) @ direct for x in basic[1:]]
+    x = to[0] / np.linalg.norm(to[0])
+    z = to[1] - (to[1] @ x) * x
+    z /= np.linalg.norm(z)
+    pole.frame = np.array([x, np.cross(z, x), z])
+    for t, w in zip((nodes + 1) / 2, w / 2):
+        for a, x in zip(st.atoms, basic):
+            f = scattering_factor(a.element, s, "xray", .71073)
+            if a is st.atoms[0]:
+                f = f - scattering_factor("C", s).real + pole.factor(
+                    pole.radial_parts(s), k @ turn(t))[0]
+            F += w * f * np.exp(2j * np.pi * (K @ place(x, t) + H[:, 3] * t))
+    F *= np.exp(-8 * np.pi**2 * .02 * s**2)
+    assert abs(found - F).max() < 2e-5 * abs(F).max()
+
+
 def test_commensurate():
     st, H = model(t0=.07), indices(60)
     expected = written_out(st, H, 3, .07) * np.exp(2j * np.pi * H[:, 3] * .07)

@@ -26,6 +26,14 @@ def test_constant_wavelength_as_fullprof_has_it(wavelength, volume, scale):
     assert one / 100 == pytest.approx(scale * 2 * np.pi**2 * volume / (45 * wavelength**3), rel=2e-5)
 
 
+def test_the_worked_example_of_the_paper():
+    """Its scale of .071(1), 799.6 A^3 and 5 A for 9 magnetic atoms in the cell: 1.80(3)."""
+    x = np.linspace(10, 150, 1401)
+    pat = Pattern(x, x * 0, x * 0 + 1, [5.0], radiation="neutron", profile={"W": .02})
+    one = 9 * per_cell(pat, InPattern(scale=.071 / 2), 799.6)[1] / 100
+    assert one == pytest.approx(1.80, abs=.03)
+
+
 def test_time_of_flight_as_fullprof_has_it():
     """4 pi V sin(theta) / DIFC, with d^4 sin(theta)."""
     x = np.linspace(3000, 20000, 6000)

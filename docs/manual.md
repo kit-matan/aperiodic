@@ -1040,7 +1040,7 @@ left. Nothing but a drawing, `job_check.png`, is written.
   the esds of the data alone allow; how many times larger wR2 is, is Henn's (2025) agreement factor gap: 1 if only chance is left, and in half of the 314 published data sets that he
   looked at 3.3 or more. The *share of the variance* that is not in the esds. And the *mean difference* with the number above the model, each against what
   chance gives: beyond 3 the intensities are too high or too low on the whole, as with a wrong background (Henn and others, 2026). A mean below the model with most reflections above it is the
-  mark of esds that are too small, made up for by the weights: displacements then come out too large. Keep weak and negative intensities in the file, or these numbers mean nothing.
+  mark of esds that are too small, made up for by the weights (their second number is then far from 0; Henn, 2025): displacements then come out too large. Keep weak and negative intensities in the file, or these numbers mean nothing.
 - **Which parameter would mend it?** For each one that is held, what it would become and by how much
   chi^2 would fall if it alone were freed, the others following. The fall is in units of the goodness
   of fit squared, so 9 is a change of 3 esds, and only those above that are listed. It is worked out
@@ -2996,6 +2996,8 @@ magnetic cell that of the crystal: 1 primitive cell, 2 magnetic atoms, 24 rotati
 - **1.1, 1.2, ... are the directions in the crystal.** Spin-orbit coupling chooses among them, and it is weak. At these directions its energy is stationary whatever the
   coupling is, because a magnetic group fixes them; so one of them is the first guess. The energy may also have its minimum between two of them:
   `--angles` lists these lower groups too, with the angle as a parameter `turn` in degrees.
+- **Some directions in the list have a free angle all the same**: four of the eight for a triangle of Mn3Sn, whose group lets the plane of the moments tilt. The published method
+  lists them, so they are here too. "The magnetic group of 1.1 again" marks a direction with the same magnetic group as an earlier one.
 - **In the projects** the moments are sums of a few sizes, `M_Mn` (or `M1_Mn`, `M2_Mn`, ...), by `refine: equations`, wherever the magnetic group alone would leave more free. That
   is what makes the moments equal. To see whether the data want more, refine the same model with `--relaxed` and compare R and the number of parameters.
 - **`--seen`** leaves out what cannot have a magnetic reflection that was seen, **`--absent`** says which models explain a missing one. Both are in the indices of the nuclear cell and hold for all domains.
@@ -3005,7 +3007,8 @@ magnetic cell that of the crystal: 1 primitive cell, 2 magnetic atoms, 24 rotati
 - The next step is to refine each project, or to look at the calculated patterns; the best one can go to `spin` and to `export .. magcalc`.
 
 The method is that of T. Nomoto, K. Shinohara, H. Watanabe and R. Arita, Phys. Rev. X (2026), doi 10.1103/8n3w-h2t1. They
-start from tables of groups; here the patterns come from the permutations of the magnetic atoms by the operations.
+start from tables of groups; here the patterns come from the permutations of the magnetic atoms by the operations. For the crystals that the paper counts, the numbers are the same.
+The list here can be longer: it has the patterns that mix several arrangements, such as canted ones, which the paper leaves out, and in crystals of low symmetry more directions.
 
 ### Without spin-orbit coupling: spin groups and altermagnets
 
