@@ -6,7 +6,9 @@ from pathlib import Path
 
 import numpy as np
 
-from .diagnose import EXPECTED, attempt, impacts, normal, reached, shells, stretches, wilson
+from . import answers
+from .diagnose import (EXPECTED, attempt, impacts, normal, reached, shells, stretches, systematic,
+                       wilson)
 from .joint import JointRefinement
 from .plots import plot_check
 from .powder import PowderRefinement
@@ -81,6 +83,37 @@ def _show_crystal(name, st, data, Ic, delta):
         f"Ic {Ic[k]:.4g})" for k in worst))
     order = np.argsort(stol, kind="stable")
     return name, plot, "sin(theta) / lambda (1/Å)", stol[order], None, delta[order]
+
+
+def _show_systematic(r, data, Ic, weights, n):
+    """Errors that are not chance, by the sigmas of the data themselves."""
+    try:
+        s = systematic(data.I, Ic, data.sigma, weights, n)
+    except ValueError:
+        return
+    answers.note(systematic={
+        "wR2": s.wR2, "wR2_predicted": s.predicted, "gap": s.gap, "variance_added": s.share,
+        "mean": s.mean, "mean_over_esd": s.mean_z, "excess": s.excess,
+        "excess_over_esd": s.excess_z})
+    a, b = r.weights[:2]
+    print(f"  with the sigmas of the data alone wR2 would be {s.predicted:.4f} at best; it is "
+          f"{s.wR2:.4f}, {s.gap:.2f} times as much")
+    if s.share > 5e-4:
+        print(f"  the weights take the variances for larger: {100 * s.share:.0f} % of them on "
+              "average is not in the sigmas")
+    print(f"  mean difference {s.mean:+.3f} esds, {s.mean_z:+.1f} times its uncertainty; "
+          f"{100 * (1 + s.excess) / 2:.1f} % are above the model ({s.excess_z:+.1f} esds of chance)")
+    if s.mean_z < -3 and s.excess_z > 3:
+        print("  NOTE: more differences above the model, yet the mean below it: the sigmas are too "
+              "small, and\n  the weights" + (" with b" if b else "") + " pull the model towards "
+              "weak intensities; displacements come out too large")
+    elif s.mean_z > 3:
+        print("  NOTE: the intensities are too high on the whole: a background that is too low, "
+              "spots of\n  another crystal, a missing twin or disorder"
+              + ("" if s.left_out else "; or the negative ones were left out"))
+    elif s.mean_z < -3:
+        print("  NOTE: the intensities are too low on the whole: a background that is too high, or "
+              "sigmas\n  that are too small")
 
 
 def _show_wilson(st, data, strict):
@@ -185,6 +218,7 @@ def fit_check(args):
             r.illuminate()
         else:
             parts = [_show_crystal(p.doc.get("title", "data"), r.structure, r.data, yc, delta)]
+            _show_systematic(r, r.data, yc, r._weights(yc), result.n_parameters)
             statistics = _show_wilson(r.structure, r.data, False)
     plot_check(f"{out}.png", parts, statistics)
     print(f"wrote {out}.png", flush=True)

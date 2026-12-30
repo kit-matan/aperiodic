@@ -92,6 +92,7 @@ except what `refine: fix` holds and the occupancies that are exactly 1; `refine:
 | a powder pattern without a cell | `lines`, then `cell` |
 | no structure | `solve` with `--contents "C6 H6 O"`, or `--elements C O` if the formula is not known |
 | magnetic peaks | `find-k`, then `magnetic` |
+| magnetic models with equal moments on a site, several propagation vectors | `spin-models` |
 | many temperatures | `series` |
 | a refinement in steps from a script | `steps`, or `aperiodic.script.Job` in Python |
 | data of neutrons and X-rays together | several `patterns`, or a list under `data` |

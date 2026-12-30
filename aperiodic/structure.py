@@ -133,9 +133,8 @@ class Atom:
         if self.legendre and self.crenel is None:
             raise ValueError(f"{self.label}: Legendre polynomials need a crenel to span")
         if self.multipole is not None:
-            if self.modulated or self.magnetic:
-                raise ValueError(f"{self.label}: a modulated or magnetic atom cannot have "
-                                 "multipoles")
+            if self.magnetic:
+                raise ValueError(f"{self.label}: a magnetic atom cannot have multipoles")
             self.multipole = Multipole(self, **self.multipole)
         if self.shell is not None:
             if self.modulated or self.magnetic or self.multipole:
@@ -715,6 +714,7 @@ class Structure:
         FM = np.zeros((n, 3), complex) if with_m else None
         dN = np.zeros((n, start[-1]), complex) if derivatives else None
         dM = np.zeros((n, 3, start[-1]), complex) if derivatives and with_m else None
+        places = {i: k for k, (i, _) in enumerate(atoms)}
         placed = [(i, atom, first) for (i, atom), first in zip(atoms, start.tolist())]
         if any(compiled):
             self._crystal([v for v, fast in zip(placed, compiled) if fast], H, stol,
@@ -730,9 +730,12 @@ class Structure:
                 FM += r[1] * frame.share
             if derivatives:
                 own = slice(first, first + len(atom.names))
-                dN[:, own] = r[2] * frame.share
+                dN[:, own] += r[2] * frame.share
                 if here:
                     dM[:, :, own] = r[3] * frame.share
+                for k, j, column in r[4]:            # of the atoms that give its axes
+                    if k in places:
+                        dN[:, start[places[k]] + j] += column * frame.share
         if with_m:
             k = self._directions(H)
             FM = FM - k * (k * FM).sum(1, keepdims=True)
@@ -802,7 +805,7 @@ class Structure:
         strips = self.limits(atom)
         if len(strips):
             return self._strip_nodes(atom, strips, mmax)
-        if not atom.modulated:
+        if not atom.modulated and not (atom.multipole and atom.multipole.turns):
             return np.zeros((1, d)), np.ones(1), []
         n = max(self.grid, 8 * (mmax + 1) if d == 1 else 14 + 2 * mmax)
         if d > 1:
@@ -904,6 +907,13 @@ class Structure:
         return (x4, w, Bu, BU, Bo, Bm, across, du, dU, u, atom.U + U if len(atom.U_mod)
                 else atom.U, atom.occ + occupancy[:, 0],
                 (atom.moment + moment) @ unit if with_m else None, by_x4, edges)
+
+    def displacement(self, atom, x4):
+        """Of an atom at points x4 of its own, one in each row; in cell fractions."""
+        if not len(atom.disp):
+            return np.zeros((len(x4), 3))
+        nodes = x4[:, 0] if self.group.d == 1 else x4, None, []
+        return self._functions(atom, self.frame(atom), nodes, False, False)[9]
 
     def _crystal(self, atoms, H, stol, width, derivatives, with_m, waves=None):
         """`atoms`, a list of (index, atom, number of its first parameter), for the compiled loops,
@@ -1046,6 +1056,7 @@ class Structure:
             free, radial = scattering_factor(atom.element, stol).real, \
                 atom.multipole.radial_parts(stol)
             dispersion = f - free
+        turns = aspherical and atom.multipole.turns       # with the atoms that give its axes
         calculated = atom.hirshfeld if self.radiation == "xray" else None
         if calculated:
             dispersion = f - scattering_factor(atom.element, stol).real
@@ -1056,16 +1067,22 @@ class Structure:
         rec, unit = cell.reciprocal_lengths, cell.direct / cell.lengths[:, None]
         locked = group.commensurate
 
+        def turn_of(x4):
+            """How the density stands at the nodes, and what that does with the parameters."""
+            follow = atom.multipole.leaning(self, i, x4) if derivatives else []
+            return atom.multipole.turning(self, i, x4), follow
+
         if locked:
             seen = {}
         else:
             nodes = self._functions(atom, frame, self._nodes(
                 atom, int(abs(H[:, 3:]).max(initial=0))), derivatives, with_m)
+            turning = turn_of(nodes[0]) if turns else None
         npar, n = len(atom.names), len(H)
         FN, FM = np.zeros(n, complex), np.zeros((n, 3), complex)
         dN = np.zeros((n, npar), complex) if derivatives else None
         dM = np.zeros((n, 3, npar), complex) if derivatives and with_m else None
-        order = len(self.stabilisers[i])
+        order, others = len(self.stabilisers[i]), {}
 
         # Only the factors of a multipole or anharmonic atom are not so simple with -R.
         kinds = alike(group.operations, not (aspherical or calculated or atom.shell
@@ -1086,9 +1103,10 @@ class Structure:
             if locked:
                 key = group.section_key(op)
                 if key not in seen:
-                    seen[key] = self._functions(atom, frame, self._section_nodes(atom, op, group),
-                                                derivatives, with_m)
-                nodes = seen[key]
+                    nodes = self._functions(atom, frame, self._section_nodes(atom, op, group),
+                                            derivatives, with_m)
+                    seen[key] = nodes, turn_of(nodes[0]) if turns else None
+                nodes, turning = seen[key]
             x4, w, Bu, BU, Bo, Bm, across, du, dU, u, U, occupancy, moment, by_x4, edges = nodes
             Hr = H @ op.R
             hq = group.scattering(Hr)
@@ -1108,7 +1126,15 @@ class Structure:
             if len(atom.anharmonic):                   # the bracket multiplies every node
                 by_c = anharmonic.terms(hq, len(atom.anharmonic))
                 harmonic, E = E * (w / order), E * (1 + by_c @ atom.anharmonic)[:, None]
-            if aspherical:
+            if turns:                                  # f belongs to the node
+                bare = E * (w * occupancy / order)
+                at_nodes, by_poles, leans = atom.multipole.turned(
+                    radial, cell.cartesian_q(hq), turning[0])
+                at_nodes = at_nodes + dispersion[:, None]
+                E, f = E * at_nodes, np.ones(n)
+                if len(atom.anharmonic):
+                    harmonic = harmonic * at_nodes
+            elif aspherical:
                 f, slopes = atom.multipole.factor(radial, cell.cartesian_q(hq), derivatives)
                 f = f + dispersion
             elif calculated:
@@ -1150,12 +1176,12 @@ class Structure:
                 if len(atom.anharmonic):
                     cols.insert(3, (harmonic * occupancy * weight).sum(1)[:, None] * by_c)
                 if locked:                   # x4 = q.x + t moves with the atom
-                    for q, slopes in zip(group.vectors, by_x4):
-                        along = Kp * 2j * np.pi * (hq @ slopes[0].T) + K0 * slopes[2][:, 0]
+                    for q, moved in zip(group.vectors, by_x4):
+                        along = Kp * 2j * np.pi * (hq @ moved[0].T) + K0 * moved[2][:, 0]
                         if len(atom.U_mod):
-                            along += Kp * (quad @ slopes[1].T)
+                            along += Kp * (quad @ moved[1].T)
                         if a is not None:
-                            along += Ep * (slopes[3] @ unit @ Rc.T)[:, a]
+                            along += Ep * (moved[3] @ unit @ Rc.T)[:, a]
                         cols[1] = cols[1] + (along.sum(1)[:, None] * q)[:, None, :]
                 if atom.magnetic:
                     if a is None:
@@ -1185,7 +1211,13 @@ class Structure:
                 if absorption and a is None:             # the form factor depends on U
                     D[:, 4:4 + len(mean)] += (S * by_U * (shape if atom.shell else 1))[:, None] \
                         * mean
-                if atom.aspherical:
+                if turns:
+                    D = np.hstack([D, together(by_poles(bare))])
+                    if turning[1]:
+                        column = together(leans(bare, np.stack([v[2] for v in turning[1]], axis=2)))
+                        for v, c in zip(turning[1], column.T):
+                            others[v[:2]] = others.get(v[:2], 0) + c
+                elif atom.aspherical:
                     bent = slopes * together(Kp.sum(1), a is not None)[:, None] \
                         if aspherical or atom.shell \
                         else np.zeros((n, len(atom.multipole.names)))
@@ -1194,7 +1226,7 @@ class Structure:
                     dN += D
                 else:
                     dM[:, a] += D
-        return FN, FM, dN, dM
+        return FN, FM, dN, dM, [(*k, v) for k, v in others.items()]
 
     def intensity(self, H, derivatives=False, by=None, waves=None):
         """|FN|^2 + |FM_perp|^2 for an unpolarised beam, and its derivatives: by all parameters, or

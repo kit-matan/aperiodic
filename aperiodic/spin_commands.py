@@ -5,8 +5,8 @@ import numpy as np
 
 from .lookup import expression
 from .modes_commands import structure_of
-from .spin_groups import (MOMENTS, PLACES, WAVES, SpinGroup, direction, polynomial, spin_part,
-                          spin_rotations)
+from .spin_groups import (MOMENTS, MOST_WAVE, PLACES, WAVES, SpinGroup, direction, polynomial,
+                          spin_part, spin_rotations)
 from .tensors import Kind
 
 # name, without spin-orbit coupling, with it, letter, meaning
@@ -67,7 +67,7 @@ def kind(g):
         if any(abs(abs(op.R3.trace()) - 3) < 1e-6 for op in turned):
             return "antiferromagnet with twofold degenerate bands"
         return f"altermagnet, {WAVES[g.waves[0][0]]} wave" if g.waves else \
-            "altermagnet of a wave above the sixth order"
+            f"altermagnet of a wave above the order {MOST_WAVE}"
     if len(g.net()):
         return "with a net moment"
     odd = [WAVES[n] for n, _, _ in g.waves]
@@ -129,7 +129,7 @@ def _splitting(g):
     print("bands without spin-orbit coupling, of electrons and, for collinear moments, of magnons")
     if not g.waves:
         print("  up and down have the same energy at every k" if abs(g.spin_at_k).max() < 1e-6
-              else f"  split, but not up to the order {6}")
+              else f"  split, but not up to the order {MOST_WAVE}")
         return
     print("  energy of a spin near k = 0; x along a, z along c*, y perpendicular to both")
     n = 0

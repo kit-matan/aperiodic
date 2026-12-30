@@ -286,9 +286,9 @@ def test_what_multipoles_do_not_go_with():
     doc = {"cell": [7, 8, 9, 90, 105, 90], "symmetry": [], "atoms": [atom]}
     with pytest.raises(ValueError, match="for X-rays"):
         structure_from({**doc, "radiation": "neutron"})
-    with pytest.raises(ValueError, match="modulated or magnetic"):
-        structure_from({**doc, "q": [0, .3, 0], "atoms": [{**atom, "disp": [
-            {"sin": [.01, 0, 0], "cos": [0, 0, 0]}]}]})
+    with pytest.raises(ValueError, match="magnetic atom cannot"):
+        structure_from({**doc, "radiation": "neutron", "atoms": [
+            {**atom, "element": "Fe", "ion": "Fe3", "moment": [0, 0, 1]}]})
     locked = structure_from({**doc, "q": [0, .5, 0], "commensurate": {"t0": 0, "supercell": [
         [1, 0, 0], [0, 2, 0], [0, 0, 1]]}})
     with pytest.raises(ValueError, match="not supported"):

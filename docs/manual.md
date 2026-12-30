@@ -42,7 +42,7 @@ The inner loops are written in Rust. `pip` compiles them where it finds a Rust c
 installs the program without them where it does not; the stand-alone programs have them. `aperiodic --version` tells:
 
 ```
-aperiodic 0.79.0, with the compiled loops
+aperiodic 0.80.0, with the compiled loops
 ```
 
 Without them the results are the same and take several times longer. The loops share the work among all processors.
@@ -552,7 +552,7 @@ are those of these cells. This is checked against a sum over the atoms of the su
 
 ### Charge densities
 
-An atom of an ordinary X-ray structure can have a `multipole` block, the model of Hansen and Coppens:
+An atom of an X-ray structure can have a `multipole` block, the model of Hansen and Coppens:
 
 ```yaml
 - label: O1
@@ -576,7 +576,11 @@ An atom of an ordinary X-ray structure can have a `multipole` block, the model o
   spherical atom scatters exactly as it does without the block. `kappa` can be shared by atoms with `links`.
 - `refine` prints the charge of every atom, `fourier --type deformation` maps the density less that of
   spherical neutral atoms, and the CIF carries the parameters under names of this program's own.
-- Not for neutrons or electrons, modulated or commensurate structures, or powders with these.
+- In a modulated or commensurate structure the `axes` point to where their atoms are at each t, so the density turns with
+  the molecule, as Rekis (2027) proposes: an atom without waves of its own then has satellites as well. Take atoms of the
+  same molecule for the axes. On a special position the turn is the mean of what the symmetry of the site makes of it.
+  Without `axes` the density stays as it is. The populations themselves do not change with t. Such a model has no critical points.
+- Not for neutrons or electrons, magnetic atoms, or powders with these.
 
 ```bash
 aperiodic critical job.yaml                 # the bond critical points
@@ -1032,6 +1036,11 @@ left. Nothing but a drawing, `job_check.png`, is written.
   parts that add most are listed with the reflections there that differ most. For a crystal the
   reflections are put in shells, by resolution and by intensity: a ratio Io / Ic that falls
   towards the strong ones is extinction, one that rises at the weak ones is a wrong background.
+- **Is more than chance at work in a crystal?** The weights of SHELXL enlarge the esds until S is 1, so S does not say. Three numbers do. The *wR2 at best* is what
+  the esds of the data alone allow; how many times larger wR2 is, is Henn's (2025) agreement factor gap: 1 if only chance is left, and in half of the 314 published data sets that he
+  looked at 3.3 or more. The *share of the variance* that is not in the esds. And the *mean difference* with the number above the model, each against what
+  chance gives: beyond 3 the intensities are too high or too low on the whole, as with a wrong background (Henn and others, 2026). A mean below the model with most reflections above it is the
+  mark of esds that are too small, made up for by the weights (their second number is then far from 0; Henn, 2025): displacements then come out too large. Keep weak and negative intensities in the file, or these numbers mean nothing.
 - **Which parameter would mend it?** For each one that is held, what it would become and by how much
   chi^2 would fall if it alone were freed, the others following. The fall is in units of the goodness
   of fit squared, so 9 is a change of 3 esds, and only those above that are listed. It is worked out
@@ -1047,6 +1056,24 @@ left. Nothing but a drawing, `job_check.png`, is written.
 
 A parameter that lowers chi^2 is not for that reason right: an occupancy often makes up for a wrong
 element, absorption or displacement, and a negative width for a shape that is wrong.
+
+### Neutron data in barn
+
+The scale of the Bragg reflections measures how much of the sample is in the beam, so a refined neutron powder pattern can be put on an absolute scale without a
+standard. What lies between the reflections can then be compared with a calculation: the diffuse scattering of moments without order, or how much of a moment is ordered.
+
+```bash
+aperiodic cross-section job_refined.yaml                 # per cell
+aperiodic cross-section job_refined.yaml --per Mn        # per Mn atom; or --per atom
+```
+
+The table `job_refined_barn.dat` has Q, the pattern, its esd, the calculated pattern and the background, all in barn per steradian. The formula is Paddison's (2025),
+but for the scale of this program: constant wavelength and time of flight, with the absorption that the project has. As a check
+the command prints what all nuclei would give by themselves, coherent and incoherent. At high Q the background of a sample without a container tends to it. If it is far above, there is
+other scattering (hydrogen, container, air) to be measured and subtracted first.
+
+The scale must be right for this. Occupancies, displacements, absorption and extinction shift it, and amorphous parts are not in it. With several phases the
+whole pattern is given for each cell of one, the largest or `--phase`. Magnetic reflections alone cannot give it unless the moment is known.
 
 ### A refinement in steps, and from Python
 
@@ -2940,6 +2967,49 @@ magnetisation, 1 free; net magnetic moment: M_i
   C-centred cell in a hexagonal one. The letters mean the same numbers as in the first domain, so it shows which components change sign or place.
 - Symmetry says what may be there, not how large it is: an allowed moment can be too small to be seen, and often is in a canted antiferromagnet.
 
+### All magnetic structures of the spin groups
+
+`magnetic` above goes through the representations of the space group. `spin-models` starts from exchange instead: it finds every
+spin group in which **all atoms of a site have moments of one size**, turns each pattern into the directions that symmetry singles out in the crystal, and writes a project for each.
+These are few, also where the moments lie in a plane or in no plane, or where the magnetic cell has several propagation vectors:
+
+```bash
+aperiodic spin-models job.yaml --atoms Mn=Mn2+                              # the magnetic cell is that of the crystal
+aperiodic spin-models job.yaml --atoms Co=Co2+ -k 1/2 0 0 -k 0 1/2 0        # the cell of these vectors
+aperiodic spin-models job.yaml --atoms Co=Co2+ --times 4 --kinds non-coplanar   # every cell of 4 primitive cells
+aperiodic spin-models job.yaml --atoms Mn=Mn2+ --seen 1,0,1 --absent 0,0,1 --moment 3 -o models
+```
+
+For MnTe:
+
+```
+magnetic cell that of the crystal: 1 primitive cell, 2 magnetic atoms, 24 rotations keep it
+    1  collinear, no moment turns in P-3m1; free: 1 Mn
+       1.1    BNS 194.268 P6_3'/m'm'c, along [0 0 1]
+       1.2    BNS 63.462 Cm'c'm, along [1 -1 0]
+       1.3    BNS 63.457 Cmcm, along [0 1 0]
+       and 3 between these, with a free angle: --angles
+```
+
+- **1, 2, ... are the spin groups.** They tell how the moments lie to each other. "No moment turns in" names the operations of the crystal that leave
+  every moment as it is; "free" counts the patterns of each site whose sizes a refinement has to find.
+- **1.1, 1.2, ... are the directions in the crystal.** Spin-orbit coupling chooses among them, and it is weak. At these directions its energy is stationary whatever the
+  coupling is, because a magnetic group fixes them; so one of them is the first guess. The energy may also have its minimum between two of them:
+  `--angles` lists these lower groups too, with the angle as a parameter `turn` in degrees.
+- **Some directions in the list have a free angle all the same**: four of the eight for a triangle of Mn3Sn, whose group lets the plane of the moments tilt. The published method
+  lists them, so they are here too. "The magnetic group of 1.1 again" marks a direction with the same magnetic group as an earlier one.
+- **In the projects** the moments are sums of a few sizes, `M_Mn` (or `M1_Mn`, `M2_Mn`, ...), by `refine: equations`, wherever the magnetic group alone would leave more free. That
+  is what makes the moments equal. To see whether the data want more, refine the same model with `--relaxed` and compare R and the number of parameters.
+- **`--seen`** leaves out what cannot have a magnetic reflection that was seen, **`--absent`** says which models explain a missing one. Both are in the indices of the nuclear cell and hold for all domains.
+- **Several labels after `--atoms`** order together. A site that the magnetic cell splits into parts gets a size for each part, `Mn(1)` and `Mn(2)`.
+- **What is not in the list**: moments of different size on one site, such as a wave of moments or a cell with half of its atoms without a moment, and incommensurate structures.
+  `magnetic` finds these. Equal intensities for two of these models are possible; a powder often cannot tell the direction in a hexagonal or cubic plane.
+- The next step is to refine each project, or to look at the calculated patterns; the best one can go to `spin` and to `export .. magcalc`.
+
+The method is that of T. Nomoto, K. Shinohara, H. Watanabe and R. Arita, Phys. Rev. X (2026), doi 10.1103/8n3w-h2t1. They
+start from tables of groups; here the patterns come from the permutations of the magnetic atoms by the operations. For the crystals that the paper counts, the numbers are the same.
+The list here can be longer: it has the patterns that mix several arrangements, such as canted ones, which the paper leaves out, and in crystals of low symmetry more directions.
+
 ### Without spin-orbit coupling: spin groups and altermagnets
 
 A magnetic group turns the moments together with the crystal. Exchange does not care how the moments lie in the crystal, only how they
@@ -2970,6 +3040,7 @@ spin group, without spin-orbit coupling
   planes. The planes without a splitting and the direction near which it is largest are in the indices of the reciprocal lattice. The magnons of a collinear magnet
   follow the same rule: this is where neutrons should look for the two branches. Symmetry does not say how large it is.
 - **Not collinear.** The splitting is then a vector. The list has the lowest even and the lowest odd wave: a coplanar structure may have an odd one only across its plane.
+  Odd waves go up to the ninth order: p, f, h (5) in tetragonal crystals, j (7) in hexagonal and l (9) in cubic ones.
 - **Free moments.** What a refinement may leave free if exchange alone holds the order, against what the magnetic group leaves free. The lines `Mn2.mx, .my, .mz = ...`
   tie atoms that the magnetic group does not; they can go under `refine: equations` to fit with fewer parameters.
 - **Reflections.** The conditions are for the present direction of the moments, so what vanishes only because they lie along Q counts too.
@@ -3950,6 +4021,25 @@ The spin group of a magnetic structure: what exchange alone allows, without spin
 | `--operations` | list the operations |
 | `--tensor PROPERTY` | the form of a property: magnetisation, orbital, hall, magnetoelectric, piezomagnetic, spin-current, spin-hall; or a Jahn symbol with M for an index of spins, such as "[V2]M". Again for further ones |
 
+### spin-models
+
+All magnetic structures that a spin group allows, with equal moments on the atoms of a site, and a project to start from for each.
+
+| argument | meaning |
+|---|---|
+| `project` | with the nuclear structure in an ordinary space group |
+| `--atoms ATOM [ATOM ...]` | the magnetic atoms, with their ions if the project has none: Mn1=Mn2+ |
+| `-k KX KY KZ` | propagation vectors that are seen, such as 1/2 0 0, again for each further one; without -k and --times the magnetic cell is that of the crystal |
+| `--times N` | instead of -k: every magnetic cell of N primitive cells of the crystal |
+| `--kinds {collinear,coplanar,non-coplanar} [{collinear,coplanar,non-coplanar} ...]` | only these (all three) |
+| `--angles` | also the lower magnetic groups that leave one angle of the moments free |
+| `--seen H,K,L [H,K,L ...]` | magnetic reflections that were seen, in the indices of the nuclear cell: 1/2,0,1. Spin groups that cannot have one of them are left out |
+| `--absent H,K,L [H,K,L ...]` | magnetic reflections that are missing: does the spin group explain it? |
+| `--moment MOMENT` | starting moments, muB (1) |
+| `--relaxed` | with -o: only the magnetic group, without the relations that the spin group adds |
+| `--phase PHASE` | powder: which phase |
+| `-o`, `--output OUTPUT` | folder for the projects |
+
 ### section
 
 The symmetry of planes and lines through a crystal: layer groups and rod groups, and the layer group of a slab.
@@ -4282,6 +4372,17 @@ The pair distribution function G(r) from the intensity of a powder, liquid or gl
 | `--format FORMAT` | of the files (auto) |
 | `--bank BANK` | which pattern of the file |
 | `-o`, `--output OUTPUT` | name of the new files, without ending |
+
+### cross-section
+
+Neutron powder data in barn per steradian, from the scale of the refined Bragg reflections.
+
+| argument | meaning |
+|---|---|
+| `project` | refined |
+| `--per WHAT` | cell (default), atom, or an element or label, such as the magnetic one |
+| `--phase PHASE` | the phase to go by; without it, that with the largest mass |
+| `-o`, `--output OUTPUT` | name of the table (PROJECT\_barn.dat) |
 
 ### fit-check
 

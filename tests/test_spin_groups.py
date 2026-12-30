@@ -1,12 +1,16 @@
 """Spin groups: against published ones and their tensors, a model of electrons that hop between
 moments, structure factors, and counts by hand."""
+from collections import Counter
+from itertools import combinations_with_replacement
+
 import numpy as np
 import pytest
 
 from aperiodic.__main__ import main
+from aperiodic.cell import Cell
 from aperiodic.project import structure_from
 from aperiodic.spin_commands import kind
-from aperiodic.spin_groups import SpinGroup, polynomial, spin_part, spin_rotations, turn
+from aperiodic.spin_groups import WAVES, SpinGroup, polynomial, spin_part, spin_rotations, turn
 from aperiodic.symmetry import SuperspaceGroup
 
 pytest.importorskip("spglib")
@@ -346,3 +350,155 @@ def test_the_command(tmp_path, capsys):
         assert text in out
     kept = [line for line in out.splitlines() if line.endswith((" kept", " reversed"))]
     assert len(kept) == 16 and sum(line.startswith("  *") for line in kept) == 16
+
+
+# Waves of high order ---------------------------------------------------------------------
+def rosette(symbol, cell):
+    """Atoms on a general position; an improper operation mirrors their moments in the plane xy,
+    so that the spin along z is even under rotations and odd under all others: A1u of the crystal
+    class, whose first polynomial is of the order 5 in 4/mmm, 7 in 6/mmm and 9 in m-3m."""
+    ops = SuperspaceGroup.from_symbol(symbol).operations
+    x, m = [], []
+    for op in ops:
+        W = np.array(op.R)[:3, :3]
+        proper = np.linalg.det(W) > 0
+        turned = 1 if abs(W).trace() == 3 or not symbol.startswith("P 4") else -1
+        x.append(W @ [.07, .16, .29] % 1)
+        m.append(turned * 2 * np.array([np.cos(.4), np.sin(.4) * (1 if proper else -1), 0]))
+    return SpinGroup(Cell(*cell), np.array(x), [0] * len(x), np.array(m),
+                     [f"M{k}" for k in range(len(x))])
+
+
+@pytest.mark.parametrize("symbol, cell, order, wave", [
+    ("P 4/m m m", (6, 6, 9, 90, 90, 90), 5, "h"),
+    ("P 6/m m m", (6, 6, 9, 90, 90, 120), 7, "j"),
+    ("P m -3 m", (6, 6, 6, 90, 90, 90), 9, "l")])
+def test_waves_of_high_order(symbol, cell, order, wave):
+    """The highest that Elcoro et al. (2027) list for coplanar magnets of these systems."""
+    g = rosette(symbol, cell)
+    assert g.dimension == 2
+    odd, rows, places = next(w for w in g.waves if w[0] % 2)
+    assert (odd, WAVES[odd], len(rows)) == (order, wave, 1)
+    along = rows.reshape(3, -1)
+    assert abs(along[:2]).max() < 1e-6 < abs(along[2]).max()
+    # It changes sign across every mirror of the class, so it is zero there.
+    k = np.random.default_rng(3).normal(size=(20, 3))
+    for S, Q in g.reciprocal_action:
+        if np.linalg.det(Q) < 0 and abs(Q.trace() - 1) < 1e-6 and S[2, 2] < 0:
+            flat = (k + k @ Q.T) / 2
+            assert abs(flat[:, places].prod(axis=2) @ along[2]).max() < 1e-6 * abs(along[2]).max()
+
+
+def spin_point_groups(gens, dimension, reversal):
+    """The spin point groups of a crystal class, counted from nothing: every homomorphism from
+    the class into the rotations of the spin, up to those that differ by a turn of the spin, by an
+    operation that takes the class into itself, or with time reversal by signs. Yields what the
+    generators and the spin-only group do to (spin, k)."""
+    one = np.eye(3)
+
+    def closed(gens):
+        out = [one]
+        for a in out:
+            for g in gens:
+                if not any(abs(a @ g - o).max() < 1e-6 for o in out):
+                    out.append(a @ g)
+        return np.array(out)
+
+    def find(group, them):
+        return np.array([np.argmin(abs(group - m).max(axis=(1, 2))) for m in them], int)
+    G = closed(gens)
+    n = len(G)
+    regular = np.zeros((n, n, n))
+    for g in range(n):
+        regular[g, find(G, G[g] @ G), np.arange(n)] = 1
+    A = np.random.default_rng(0).normal(size=(n, n))
+    value, V = np.linalg.eigh(sum(r @ (A + A.T) @ r.T for r in regular))
+    irreps = {}
+    for part in np.split(np.arange(n), np.where(np.diff(value) > 1e-6)[0] + 1):
+        D = np.einsum("ji,gjk,kl->gil", V[:, part], regular, V[:, part])
+        irreps.setdefault(tuple(np.round(np.trace(D, axis1=1, axis2=2) * 1000)), D)
+    irreps = list(irreps.values())
+    twelve = closed([turn([0, 0, 1], np.pi / 12), turn([1, 0, 0], np.pi)])
+    cube = closed([turn([0, 0, 1], np.pi / 2), turn([1, 1, 1], 2 * np.pi / 3)])
+    same = {tuple(find(G, M)) for t in (*twelve, *cube) for M in [t @ G @ t.T]
+            if abs(G[find(G, M)] - M).max() < 1e-6}
+    signs = [D[:, 0, 0] for D in irreps if D.shape[1] == 1] if reversal else [np.ones(n)]
+    seen = set()
+    for count in range(1, dimension + 1):
+        for parts in combinations_with_replacement(irreps, count):
+            if sum(D.shape[1] for D in parts) != dimension:
+                continue
+            character = sum(np.trace(D, axis1=1, axis2=2) for D in parts)
+            names = {tuple(np.round((character * s)[list(p)] * 1000).astype(int))
+                     for p in same for s in signs}
+            if names & seen:
+                continue
+            seen |= names
+            S, at = np.tile(one, (n, 1, 1)), 0 if dimension > 1 else 2
+            for D in parts:
+                d = D.shape[1]
+                S[:, at:at + d, at:at + d], at = D, at + d
+            yield [(S[g], round(np.linalg.det(S[g])) * G[g]) for g in find(G, gens)] + {
+                1: [(turn([0, 0, 1], 1.), one), (np.diag([-1., 1, 1]), -one)],
+                2: [(np.diag([1., 1, -1]), -one)], 3: [(one, one)]}[dimension] + [
+                    (-one, -one)] * reversal
+
+
+def classes():
+    z = {n: turn([0, 0, 1], 2 * np.pi / n) for n in (2, 3, 4, 6)}
+    x, t, i = turn([1, 0, 0], np.pi), turn([1, 1, 1], 2 * np.pi / 3), -np.eye(3)
+    out = [[], [i], [z[2]], [-z[2]], [z[2], i], [z[2], x], [z[2], -x], [z[2], x, i],
+           [z[3]], [z[3], i], [z[3], x], [z[3], -x], [z[3], x, i]]
+    for n in (4, 6):
+        out += [[z[n]], [-z[n]], [z[n], i], [z[n], x], [z[n], -x], [-z[n], x], [z[n], x, i]]
+    return out + [[z[2], t], [z[2], t, i], [z[4], t], [-z[4], t], [z[4], t, i]]
+
+
+@pytest.mark.parametrize("dimension, reversal, counts", [
+    (1, False, {None: 21, 0: 32, 2: 15, 4: 15, 6: 7}), (1, True, {None: 32}),
+    (2, False, {None: 46, 0: 90, 1: 36, 2: 46, 3: 17, 4: 12, 6: 6}),
+    (2, True, {None: 29, 1: 37, 3: 34, 5: 5, 7: 5, 9: 4}),
+    (3, False, {None: 80, 0: 253, 1: 128, 2: 69, 3: 44, 4: 15, 5: 1, 6: 8}),
+    (3, True, {None: 36, 1: 78, 3: 39, 5: 5, 7: 2, 9: 2})])
+def test_the_wave_of_every_spin_point_group(dimension, reversal, counts):
+    """Tables I, II, III and V of Elcoro et al. (2027), all 1249 groups, and the polynomials of
+    table IV for the coplanar ones with waves of the order 5, 7 and 9."""
+    assert len(classes()) == 32
+    found = Counter()
+    k = np.random.default_rng(5).normal(size=(30, 3))
+    x, y, z = k.T
+    highest = {5: x * y * z * (x**2 - y**2),
+               7: x * y * z * (3 * x**2 - y**2) * (x**2 - 3 * y**2),
+               9: x * y * z * (x**2 - y**2) * (y**2 - z**2) * (z**2 - x**2)}
+    for gens in classes():
+        for action in spin_point_groups(gens, dimension, reversal):
+            g = SpinGroup.__new__(SpinGroup)
+            g.reciprocal_action = action
+            for order in range(10):
+                rows, places = g.splitting(order)
+                if len(rows):
+                    break
+            found[order if len(rows) else None] += 1
+            if dimension == 2 and order in highest and len(rows):
+                field = k[:, places].prod(axis=2) @ rows.reshape(3, -1).T
+                ratio = field[:, 2] / highest[order]
+                assert len(rows) == 1 and abs(field[:, :2]).max() < 1e-6
+                assert np.ptp(ratio) < 1e-6 * abs(ratio).max()
+    assert found == counts
+
+
+@pytest.mark.parametrize("order", range(10))
+def test_number_of_free_terms_of_each_order(order):
+    """Against Molien's formula: the mean over the group of tr(S) times the trace of Q on the
+    polynomials, the complete symmetric function of its eigenvalues."""
+    for g in (rosette("P 4/m m m", (6, 6, 9, 90, 90, 90)), group("helix"), group("Mn3Sn")):
+        count = 0
+        for S, Q in g.reciprocal_action:
+            e = np.linalg.eigvals(Q)
+            series = np.array([1.0 + 0j] + [0] * order)
+            for value in e:
+                for n in range(1, order + 1):
+                    series[n] += value * series[n - 1]
+            count += np.trace(S) * series[order]
+        assert len(g.splitting(order)[0]) == pytest.approx((count / len(g.reciprocal_action)).real,
+                                                           abs=1e-6)
