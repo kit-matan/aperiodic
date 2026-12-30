@@ -10,6 +10,7 @@
 | `critical.py` | the density in direct space and its critical points |
 | `refine.py` | constraints, least squares, statistics |
 | `combine.py` | sums, averages and differences of patterns and images; the response of each pixel |
+| `crosssection_commands.py` | neutron powder patterns in barn per steradian |
 | `diagnose.py` | what a finished fit tells: held parameters, normal differences, where the misfit lies, Wilson statistics |
 | `equations.py`, `joint.py`, `series.py`, `parametric.py` | equations between parameters; several sets of data; series of measurements; functions fitted to their results |
 | `commensurate.py` | a commensurate structure written as the ordinary one it is |

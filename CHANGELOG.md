@@ -2,6 +2,14 @@
 
 What a user notices. The numbers before 1.0 may still bring changes of the project file; they are named here.
 
+## 0.80.0
+
+Methods from papers of 2024 to 2026:
+
+- `fit-check` tells whether more than chance is at work in a crystal: the wR2 that the esds of the data allow, the share of the weights, and which way the differences go.
+- `cross-section`: a refined neutron powder pattern in barn per steradian, by the scale of its own Bragg reflections.
+- `spin` finds bands that split in waves up to the ninth order (h, j and l waves); before, up to the sixth.
+
 ## 0.79.0
 
 - Prepared for the public: licence, terms of the tables of others, installation from GitHub, tests on Mac, Windows and Linux.

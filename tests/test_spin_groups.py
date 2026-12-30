@@ -4,9 +4,10 @@ import numpy as np
 import pytest
 
 from aperiodic.__main__ import main
+from aperiodic.cell import Cell
 from aperiodic.project import structure_from
 from aperiodic.spin_commands import kind
-from aperiodic.spin_groups import SpinGroup, polynomial, spin_part, spin_rotations, turn
+from aperiodic.spin_groups import WAVES, SpinGroup, polynomial, spin_part, spin_rotations, turn
 from aperiodic.symmetry import SuperspaceGroup
 
 pytest.importorskip("spglib")
@@ -346,3 +347,57 @@ def test_the_command(tmp_path, capsys):
         assert text in out
     kept = [line for line in out.splitlines() if line.endswith((" kept", " reversed"))]
     assert len(kept) == 16 and sum(line.startswith("  *") for line in kept) == 16
+
+
+# Waves of high order ---------------------------------------------------------------------
+def rosette(symbol, cell):
+    """Atoms on a general position; an improper operation mirrors their moments in the plane xy,
+    so that the spin along z is even under rotations and odd under all others: A1u of the crystal
+    class, whose first polynomial is of the order 5 in 4/mmm, 7 in 6/mmm and 9 in m-3m."""
+    ops = SuperspaceGroup.from_symbol(symbol).operations
+    x, m = [], []
+    for op in ops:
+        W = np.array(op.R)[:3, :3]
+        proper = np.linalg.det(W) > 0
+        turned = 1 if abs(W).trace() == 3 or not symbol.startswith("P 4") else -1
+        x.append(W @ [.07, .16, .29] % 1)
+        m.append(turned * 2 * np.array([np.cos(.4), np.sin(.4) * (1 if proper else -1), 0]))
+    return SpinGroup(Cell(*cell), np.array(x), [0] * len(x), np.array(m),
+                     [f"M{k}" for k in range(len(x))])
+
+
+@pytest.mark.parametrize("symbol, cell, order, wave", [
+    ("P 4/m m m", (6, 6, 9, 90, 90, 90), 5, "h"),
+    ("P 6/m m m", (6, 6, 9, 90, 90, 120), 7, "j"),
+    ("P m -3 m", (6, 6, 6, 90, 90, 90), 9, "l")])
+def test_waves_of_high_order(symbol, cell, order, wave):
+    """The highest that Elcoro et al. (2027) list for coplanar magnets of these systems."""
+    g = rosette(symbol, cell)
+    assert g.dimension == 2
+    odd, rows, places = next(w for w in g.waves if w[0] % 2)
+    assert (odd, WAVES[odd], len(rows)) == (order, wave, 1)
+    along = rows.reshape(3, -1)
+    assert abs(along[:2]).max() < 1e-6 < abs(along[2]).max()
+    # It changes sign across every mirror of the class, so it is zero there.
+    k = np.random.default_rng(3).normal(size=(20, 3))
+    for S, Q in g.reciprocal_action:
+        if np.linalg.det(Q) < 0 and abs(Q.trace() - 1) < 1e-6 and S[2, 2] < 0:
+            flat = (k + k @ Q.T) / 2
+            assert abs(flat[:, places].prod(axis=2) @ along[2]).max() < 1e-6 * abs(along[2]).max()
+
+
+@pytest.mark.parametrize("order", range(10))
+def test_number_of_free_terms_of_each_order(order):
+    """Against Molien's formula: the mean over the group of tr(S) times the trace of Q on the
+    polynomials, the complete symmetric function of its eigenvalues."""
+    for g in (rosette("P 4/m m m", (6, 6, 9, 90, 90, 90)), group("helix"), group("Mn3Sn")):
+        count = 0
+        for S, Q in g.reciprocal_action:
+            e = np.linalg.eigvals(Q)
+            series = np.array([1.0 + 0j] + [0] * order)
+            for value in e:
+                for n in range(1, order + 1):
+                    series[n] += value * series[n - 1]
+            count += np.trace(S) * series[order]
+        assert len(g.splitting(order)[0]) == pytest.approx((count / len(g.reciprocal_action)).real,
+                                                           abs=1e-6)

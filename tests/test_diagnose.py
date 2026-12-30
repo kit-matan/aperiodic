@@ -10,8 +10,10 @@ from salts import salts
 from aperiodic.__main__ import main
 from aperiodic.cell import Cell
 from aperiodic.data import Reflections, generate
-from aperiodic.diagnose import attempt, impacts, normal, reached, shells, stretches, wilson
+from aperiodic.diagnose import (attempt, impacts, normal, reached, shells, stretches, systematic,
+                                wilson)
 from aperiodic.project import Project, dump
+from aperiodic.refine import Refinement
 from aperiodic.structure import Atom, Structure
 from aperiodic.symmetry import SuperspaceGroup
 
@@ -196,6 +198,7 @@ def test_command_on_a_crystal(wrong, capsys):
     assert main(["fit-check", str(wrong), "--try", "1"]) == 0
     out = capsys.readouterr().out
     assert "Wilson's plot: B" in out and "normal probability plot" in out
+    assert "with the sigmas of the data alone wR2 would be" in out
     table = out[out.index("held parameters"):].splitlines()
     assert table[3].split()[0] == "C1.occ"
     assert any(line.split()[:1] == ["C1.occ"] for line in table[table.index(
@@ -216,3 +219,42 @@ def test_command_on_powders(tmp_path, capsys):
     assert "xray: 1250 points" in out and "neutron: 1250 points" in out
     assert main(["fit-check", str(path), "--wilson"]) == 2
     assert "is for crystals" in capsys.readouterr().err
+
+
+# Errors that are no chance ----------------------------------------------------------------
+def simulated(offset=0.0, shrink=1.0, weights=(0.0, 0.0)):
+    """A crystal with sigmas that are right but for `shrink`, refined."""
+    st = crystal(n=14, U=0.03)
+    H = generate(st, 0.65)
+    I = st.intensity(H)[0]
+    s = np.sqrt(3 * (I + 0.1 * I.mean()) + 4e-4 * I**2)
+    I = I + s * np.random.default_rng(5).normal(size=len(I)) + offset * s.mean()
+    r = Refinement(copy.deepcopy(st), Reflections.make(H, I, s * shrink), weights=weights)
+    result = r.refine(cycles=30)
+    Ic = r.calculate()[0]
+    return systematic(I, Ic, s * shrink, r._weights(Ic), result.n_parameters), result, r
+
+
+def test_only_chance_is_left():
+    s, result, _ = simulated()
+    assert s.gap == pytest.approx(result.goof, rel=1e-9)        # an identity for weights 1/sigma^2
+    assert .95 < s.gap < 1.05 and s.share == pytest.approx(0) and abs(s.mean_z) < 2
+    assert abs(s.excess_z) < 2
+
+
+def test_an_offset_shows_in_the_mean():
+    """As in the simulations of Henn et al. (2026): the sign of the offset, and as much for both."""
+    z = [simulated(v)[0] for v in (-.2, .2)]
+    assert z[0].mean_z < -3 and z[1].mean_z > 3 and z[1].mean == pytest.approx(-z[0].mean, rel=.35)
+
+
+def test_sigmas_that_are_too_small():
+    """As in Henn (2025): with a term b that makes up for them the mean falls below the model and
+    more than half of the differences are above it; U comes out too large."""
+    right, found = simulated()[2], simulated(shrink=.2, weights=(0.0, 3.0))
+    s, _, r = found
+    assert s.gap > 4 and s.share > .8 and s.mean_z < -2 and s.excess_z > 2
+
+    def U(r):
+        return np.mean([np.ravel(a.U)[0] for a in r.structure.atoms])
+    assert U(r) > U(right) * 1.01

@@ -257,6 +257,40 @@ def shells(by, Io, Ic, differences, count=8):
     return out
 
 
+@dataclass
+class Systematic:
+    """What the sigmas of the data say about a refinement that uses larger ones, and which way the
+    differences go: J. Henn, J. Appl. Cryst. 58 (2025) 283 and 1174, 59 (2026) 2060."""
+    predicted: float                     # the least wR2 that data with these sigmas can have
+    wR2: float
+    share: float                         # of the variance in the weights that the sigmas lack
+    mean: float                          # difference, in esds of the refinement
+    mean_z: float                        # the same over its own uncertainty
+    excess: float                        # positive differences less negative ones, of all
+    excess_z: float
+    left_out: float                      # share of I < 0; none: they were cut off before
+
+    @property
+    def gap(self):
+        return self.wR2 / self.predicted
+
+
+def systematic(Io, Ic, sigma, weights, parameters):
+    """`sigma`: of the data; `weights`: 1/variance as the refinement used them."""
+    Io, sigma, weights = (np.asarray(v, float) for v in (Io, sigma, weights))
+    n = len(Io)
+    if n <= parameters + 1:
+        raise ValueError("no more reflections than parameters")
+    zeta = (Io - Ic) * np.sqrt(weights)
+    signs = int((zeta > 0).sum()) - int((zeta < 0).sum())
+    return Systematic(
+        float(np.sqrt((n - parameters) / ((Io / sigma)**2).sum())),
+        float(np.sqrt((zeta**2).sum() / (weights * Io**2).sum())),
+        float(1 - (sigma**2).mean() / (1 / weights).mean()),
+        float(zeta.mean()), float(zeta.mean() / np.sqrt(zeta.var(ddof=1) / n)),
+        signs / n, signs / np.sqrt(n), float((Io < 0).mean()))
+
+
 # The intensities by themselves --------------------------------------------------------------
 @dataclass
 class Wilson:

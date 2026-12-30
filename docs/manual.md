@@ -42,7 +42,7 @@ The inner loops are written in Rust. `pip` compiles them where it finds a Rust c
 installs the program without them where it does not; the stand-alone programs have them. `aperiodic --version` tells:
 
 ```
-aperiodic 0.79.0, with the compiled loops
+aperiodic 0.80.0, with the compiled loops
 ```
 
 Without them the results are the same and take several times longer. The loops share the work among all processors.
@@ -1032,6 +1032,11 @@ left. Nothing but a drawing, `job_check.png`, is written.
   parts that add most are listed with the reflections there that differ most. For a crystal the
   reflections are put in shells, by resolution and by intensity: a ratio Io / Ic that falls
   towards the strong ones is extinction, one that rises at the weak ones is a wrong background.
+- **Is more than chance at work in a crystal?** The weights of SHELXL enlarge the esds until S is 1, so S does not say. Three numbers do. The *wR2 at best* is what
+  the esds of the data alone allow; how many times larger wR2 is, is Henn's (2025) agreement factor gap: 1 if only chance is left, and in half of the 314 published data sets that he
+  looked at 3.3 or more. The *share of the variance* that is not in the esds. And the *mean difference* with the number above the model, each against what
+  chance gives: beyond 3 the intensities are too high or too low on the whole, as with a wrong background (Henn and others, 2026). A mean below the model with most reflections above it is the
+  mark of esds that are too small, made up for by the weights: displacements then come out too large. Keep weak and negative intensities in the file, or these numbers mean nothing.
 - **Which parameter would mend it?** For each one that is held, what it would become and by how much
   chi^2 would fall if it alone were freed, the others following. The fall is in units of the goodness
   of fit squared, so 9 is a change of 3 esds, and only those above that are listed. It is worked out
@@ -1047,6 +1052,24 @@ left. Nothing but a drawing, `job_check.png`, is written.
 
 A parameter that lowers chi^2 is not for that reason right: an occupancy often makes up for a wrong
 element, absorption or displacement, and a negative width for a shape that is wrong.
+
+### Neutron data in barn
+
+The scale of the Bragg reflections measures how much of the sample is in the beam, so a refined neutron powder pattern can be put on an absolute scale without a
+standard. What lies between the reflections can then be compared with a calculation: the diffuse scattering of moments without order, or how much of a moment is ordered.
+
+```bash
+aperiodic cross-section job_refined.yaml                 # per cell
+aperiodic cross-section job_refined.yaml --per Mn        # per Mn atom; or --per atom
+```
+
+The table `job_refined_barn.dat` has Q, the pattern, its esd, the calculated pattern and the background, all in barn per steradian. The formula is Paddison's (2025),
+but for the scale of this program: constant wavelength and time of flight, with the absorption that the project has. As a check
+the command prints what all nuclei would give by themselves, coherent and incoherent. At high Q the background of a sample without a container tends to it. If it is far above, there is
+other scattering (hydrogen, container, air) to be measured and subtracted first.
+
+The scale must be right for this. Occupancies, displacements, absorption and extinction shift it, and amorphous parts are not in it. With several phases the
+whole pattern is given for each cell of one, the largest or `--phase`. Magnetic reflections alone cannot give it unless the moment is known.
 
 ### A refinement in steps, and from Python
 
@@ -2970,6 +2993,7 @@ spin group, without spin-orbit coupling
   planes. The planes without a splitting and the direction near which it is largest are in the indices of the reciprocal lattice. The magnons of a collinear magnet
   follow the same rule: this is where neutrons should look for the two branches. Symmetry does not say how large it is.
 - **Not collinear.** The splitting is then a vector. The list has the lowest even and the lowest odd wave: a coplanar structure may have an odd one only across its plane.
+  Odd waves go up to the ninth order: p, f, h (5) in tetragonal crystals, j (7) in hexagonal and l (9) in cubic ones.
 - **Free moments.** What a refinement may leave free if exchange alone holds the order, against what the magnetic group leaves free. The lines `Mn2.mx, .my, .mz = ...`
   tie atoms that the magnetic group does not; they can go under `refine: equations` to fit with fewer parameters.
 - **Reflections.** The conditions are for the present direction of the moments, so what vanishes only because they lie along Q counts too.
@@ -4282,6 +4306,17 @@ The pair distribution function G(r) from the intensity of a powder, liquid or gl
 | `--format FORMAT` | of the files (auto) |
 | `--bank BANK` | which pattern of the file |
 | `-o`, `--output OUTPUT` | name of the new files, without ending |
+
+### cross-section
+
+Neutron powder data in barn per steradian, from the scale of the refined Bragg reflections.
+
+| argument | meaning |
+|---|---|
+| `project` | refined |
+| `--per WHAT` | cell (default), atom, or an element or label, such as the magnetic one |
+| `--phase PHASE` | the phase to go by; without it, that with the largest mass |
+| `-o`, `--output OUTPUT` | name of the table (PROJECT\_barn.dat) |
 
 ### fit-check
 

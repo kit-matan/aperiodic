@@ -51,6 +51,7 @@ from .symmetry import Operation
 from .twinned import unnoticed
 from .cluster_commands import add as add_clusters_command
 from .compare_commands import add as add_compare_command
+from .crosssection_commands import add as add_cross_section_command
 from .figure_commands import add as add_plot_command
 from .publish_commands import add as add_publish_command
 from .tables_commands import add as add_tables_command
@@ -3383,6 +3384,7 @@ def parser():
     add_small_angle_commands(sub)
     add_reflectometry_commands(sub)
     add_total_commands(sub)
+    add_cross_section_command(sub)
     add_fit_check(sub)
     add_combine_commands(sub)
     add_voids_command(sub)

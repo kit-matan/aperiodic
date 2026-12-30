@@ -25,8 +25,8 @@ from .tensors import Form, Kind
 
 PLACES = .005                            # Angstrom
 MOMENTS = .02                            # Bohr magnetons
-WAVES = "spdfghi"
-MOST_WAVE = 6
+WAVES = "spdfghijkl"
+MOST_WAVE = 9                            # Elcoro et al., Acta Cryst. A83 (2027), found none higher
 
 
 @dataclass(frozen=True)
