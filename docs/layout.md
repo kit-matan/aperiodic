@@ -18,6 +18,7 @@
 | `lookup.py`, `group_commands.py` | what the tables say about a group: operations, positions, moments, reflection conditions |
 | `tensors.py` | the tensors of physical properties that a group allows |
 | `spin_groups.py` | the symmetry of magnetic structures without spin-orbit coupling |
+| `spin_models.py` | every pattern of moments that a spin group allows, and its directions in the crystal |
 | `subperiodic.py`, `section_commands.py` | layer groups and rod groups: of planes and lines through a crystal, of slabs, and as tables |
 | `phonons.py` | vibrations by symmetry: activity, Raman tensors, neutrons, correlations |
 | `tree.py`, `common.py`, `tree_drawing.py` | groups between two structures and what each allows; common subgroups and paths; their drawings |

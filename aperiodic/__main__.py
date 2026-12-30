@@ -60,6 +60,7 @@ from .group_commands import add as add_group_command
 from .phonon_commands import add as add_phonon_command
 from .section_commands import add as add_section_command
 from .spin_commands import add as add_spin_command
+from .spinmodel_commands import add as add_spin_models_command
 from .tree_commands import add as add_tree_command
 from .lookup import TIME
 from .modes_commands import add as add_modes_command
@@ -3373,6 +3374,7 @@ def parser():
     add_group_command(sub)
     add_phonon_command(sub)
     add_spin_command(sub)
+    add_spin_models_command(sub)
     add_section_command(sub)
     add_tree_command(sub)
     add_plot_command(sub)

@@ -2967,6 +2967,46 @@ magnetisation, 1 free; net magnetic moment: M_i
   C-centred cell in a hexagonal one. The letters mean the same numbers as in the first domain, so it shows which components change sign or place.
 - Symmetry says what may be there, not how large it is: an allowed moment can be too small to be seen, and often is in a canted antiferromagnet.
 
+### All magnetic structures of the spin groups
+
+`magnetic` above goes through the representations of the space group. `spin-models` starts from exchange instead: it finds every
+spin group in which **all atoms of a site have moments of one size**, turns each pattern into the directions that symmetry singles out in the crystal, and writes a project for each.
+These are few, also where the moments lie in a plane or in no plane, or where the magnetic cell has several propagation vectors:
+
+```bash
+aperiodic spin-models job.yaml --atoms Mn=Mn2+                              # the magnetic cell is that of the crystal
+aperiodic spin-models job.yaml --atoms Co=Co2+ -k 1/2 0 0 -k 0 1/2 0        # the cell of these vectors
+aperiodic spin-models job.yaml --atoms Co=Co2+ --times 4 --kinds non-coplanar   # every cell of 4 primitive cells
+aperiodic spin-models job.yaml --atoms Mn=Mn2+ --seen 1,0,1 --absent 0,0,1 --moment 3 -o models
+```
+
+For MnTe:
+
+```
+magnetic cell that of the crystal: 1 primitive cell, 2 magnetic atoms, 24 rotations keep it
+    1  collinear, no moment turns in P-3m1; free: 1 Mn
+       1.1    BNS 194.268 P6_3'/m'm'c, along [0 0 1]
+       1.2    BNS 63.462 Cm'c'm, along [1 -1 0]
+       1.3    BNS 63.457 Cmcm, along [0 1 0]
+       and 3 between these, with a free angle: --angles
+```
+
+- **1, 2, ... are the spin groups.** They tell how the moments lie to each other. "No moment turns in" names the operations of the crystal that leave
+  every moment as it is; "free" counts the patterns of each site whose sizes a refinement has to find.
+- **1.1, 1.2, ... are the directions in the crystal.** Spin-orbit coupling chooses among them, and it is weak. At these directions its energy is stationary whatever the
+  coupling is, because a magnetic group fixes them; so one of them is the first guess. The energy may also have its minimum between two of them:
+  `--angles` lists these lower groups too, with the angle as a parameter `turn` in degrees.
+- **In the projects** the moments are sums of a few sizes, `M_Mn` (or `M1_Mn`, `M2_Mn`, ...), by `refine: equations`, wherever the magnetic group alone would leave more free. That
+  is what makes the moments equal. To see whether the data want more, refine the same model with `--relaxed` and compare R and the number of parameters.
+- **`--seen`** leaves out what cannot have a magnetic reflection that was seen, **`--absent`** says which models explain a missing one. Both are in the indices of the nuclear cell and hold for all domains.
+- **Several labels after `--atoms`** order together. A site that the magnetic cell splits into parts gets a size for each part, `Mn(1)` and `Mn(2)`.
+- **What is not in the list**: moments of different size on one site, such as a wave of moments or a cell with half of its atoms without a moment, and incommensurate structures.
+  `magnetic` finds these. Equal intensities for two of these models are possible; a powder often cannot tell the direction in a hexagonal or cubic plane.
+- The next step is to refine each project, or to look at the calculated patterns; the best one can go to `spin` and to `export .. magcalc`.
+
+The method is that of T. Nomoto, K. Shinohara, H. Watanabe and R. Arita, Phys. Rev. X (2026), doi 10.1103/8n3w-h2t1. They
+start from tables of groups; here the patterns come from the permutations of the magnetic atoms by the operations.
+
 ### Without spin-orbit coupling: spin groups and altermagnets
 
 A magnetic group turns the moments together with the crystal. Exchange does not care how the moments lie in the crystal, only how they
@@ -3977,6 +4017,25 @@ The spin group of a magnetic structure: what exchange alone allows, without spin
 | `--moments UB` | how far a moment may be from its symmetric value; larger than a canting for the symmetry without it (default 0.02 uB) |
 | `--operations` | list the operations |
 | `--tensor PROPERTY` | the form of a property: magnetisation, orbital, hall, magnetoelectric, piezomagnetic, spin-current, spin-hall; or a Jahn symbol with M for an index of spins, such as "[V2]M". Again for further ones |
+
+### spin-models
+
+All magnetic structures that a spin group allows, with equal moments on the atoms of a site, and a project to start from for each.
+
+| argument | meaning |
+|---|---|
+| `project` | with the nuclear structure in an ordinary space group |
+| `--atoms ATOM [ATOM ...]` | the magnetic atoms, with their ions if the project has none: Mn1=Mn2+ |
+| `-k KX KY KZ` | propagation vectors that are seen, such as 1/2 0 0, again for each further one; without -k and --times the magnetic cell is that of the crystal |
+| `--times N` | instead of -k: every magnetic cell of N primitive cells of the crystal |
+| `--kinds {collinear,coplanar,non-coplanar} [{collinear,coplanar,non-coplanar} ...]` | only these (all three) |
+| `--angles` | also the lower magnetic groups that leave one angle of the moments free |
+| `--seen H,K,L [H,K,L ...]` | magnetic reflections that were seen, in the indices of the nuclear cell: 1/2,0,1. Spin groups that cannot have one of them are left out |
+| `--absent H,K,L [H,K,L ...]` | magnetic reflections that are missing: does the spin group explain it? |
+| `--moment MOMENT` | starting moments, muB (1) |
+| `--relaxed` | with -o: only the magnetic group, without the relations that the spin group adds |
+| `--phase PHASE` | powder: which phase |
+| `-o`, `--output OUTPUT` | folder for the projects |
 
 ### section
 
