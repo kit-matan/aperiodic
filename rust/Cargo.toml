@@ -1,0 +1,21 @@
+[package]
+name = "aperiodic-kernels"
+version = "0.79.0"
+edition = "2024"
+description = "The inner loops of Aperiodic: structure factors and peak shapes"
+publish = false
+
+[lib]
+name = "_kernels"
+crate-type = ["cdylib"]
+
+[dependencies]
+matrixmultiply = "0.3"
+numpy = "0.30"
+pyo3 = { version = "0.30", features = ["abi3-py310"] }
+rayon = "1.12"
+
+[profile.release]
+codegen-units = 1
+lto = true
+panic = "unwind"

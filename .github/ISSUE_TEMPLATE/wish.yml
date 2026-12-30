@@ -1,0 +1,8 @@
+name: Something is missing
+description: A kind of data, model or result that you need
+body:
+  - type: textarea
+    attributes: {label: "What would you like to do?"}
+    validations: {required: true}
+  - type: textarea
+    attributes: {label: "How is it done now?", description: "Another program that does it, a paper that describes it, open data to check it with"}

@@ -1,0 +1,45 @@
+# What has changed
+
+What a user notices. The numbers before 1.0 may still bring changes of the project file; they are named here.
+
+## 0.79.0
+
+- Prepared for the public: licence, terms of the tables of others, installation from GitHub, tests on Mac, Windows and Linux.
+- `solve` with several modulation vectors makes up to three more searches while the model does not fit; before, it depended on luck whether it was found.
+- On a Mac the window starts without a pause of many seconds. A molecule from a `.pdb` file could come out with wrong atoms; no longer.
+- Files with accented letters are read and written in the same way on Windows as elsewhere (UTF-8).
+- Raman tensors get the same signs on every computer.
+- Python 3.11 or later, and spglib 2.8 or later: before, spglib gave some magnetic groups of family 37 wrong names.
+- The package is called `aperiodic-crystals` for `pip`, because `aperiodic` there is another program. The command and the Python module are `aperiodic`, as before.
+  After an installation of an earlier version: `pip uninstall aperiodic` first.
+
+## 0.78.0
+
+- In a crystal the occupancies of full sites (exactly 1) are held unless the project frees them: `refine: {free: [Pb.occ]}`. Before, they were refined with the scale.
+
+## 0.74.0 to 0.77.0
+
+- Spin waves: a refined magnetic structure as a project for pyMagCalc.
+- Magnetic pair distribution functions, the three-dimensional pair function of diffuse scattering (3D-ΔPDF), Hirshfeld atoms.
+
+## 0.67.0 to 0.73.0
+
+- For AI assistants: `--json` for every command, `check`, `init`, `keys`, `manual`, and a server for AI apps (`aperiodic mcp`).
+- Jobs of SHELXL read as SHELXL means them; Flack's parameter, weights, disorder, torsion angles, CIFs for archives, disordered solvent; `solve` without a formula and for twins.
+
+## 0.51.0 to 0.66.0
+
+- Reflectometry; structures compared and groups looked up; tensors, vibrations and transitions by symmetry; spin groups, layer and rod groups; files for FullProf.
+
+## 0.34.0 to 0.50.0
+
+- Projects of GSAS-II opened; texture, strain, area detectors, small angles, stacking faults, pair distribution functions, large models by reverse Monte Carlo, many patterns compared.
+
+## 0.33.0
+
+- Inner loops in Rust: long refinements up to 58 times faster.
+
+## Before
+
+- Crystals and powders, modulated, composite and magnetic structures, representation analysis, structure solution, dynamical electron diffraction, detector images,
+  the window, the import from Jana2006 and Jana2020.

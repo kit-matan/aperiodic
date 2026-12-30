@@ -1,0 +1,211 @@
+"""aperiodic fit-check: what is wrong with a fit, and what might mend it."""
+from __future__ import annotations
+
+from fnmatch import fnmatchcase
+from pathlib import Path
+
+import numpy as np
+
+from .diagnose import EXPECTED, attempt, impacts, normal, reached, shells, stretches, wilson
+from .joint import JointRefinement
+from .plots import plot_check
+from .powder import PowderRefinement
+from .project import PowderProject, Project
+
+
+def _powder_parts(r, yc):
+    """(name, pattern, rows, differences) of each pattern."""
+    start = 0
+    for i, pat in enumerate(r.patterns):
+        rows = slice(start, start + len(pat.x))
+        start = rows.stop
+        yield i, pat, rows, (pat.y - yc[rows]) / pat.sigma
+
+
+def _lines(r, i, pat, yc, start, end):
+    """The reflections in a stretch of a pattern that differ most, in words."""
+    found = []
+    for ph in r.placed(pat):
+        table = r.reflection_table(i, ph, yc, esd=False)
+        if not len(table["Io"]):
+            continue
+        H = table["H"] if table["H"][:, 3:].any() else table["H"][:, :3]
+        reach = (end - start) / 2
+        for k in np.flatnonzero((table["position"] > start - reach / 2)
+                                & (table["position"] < end + reach / 2)):
+            found.append((abs(table["Io"][k] - table["Ic"][k]) * table["m"][k],
+                          f"{ph.name + ' ' if len(r.phases) > 1 else ''}"
+                          f"{' '.join(f'{v:g}' for v in H[k])}"))
+    return ", ".join(name for _, name in sorted(found, reverse=True)[:3])
+
+
+def _show_normal(plot):
+    print(f"  normal probability plot, from -1 to 1: slope {plot.slope:.3f}, intercept "
+          f"{plot.intercept:.3f}; {plot.far} of {len(plot.found)} beyond 4 esds of it "
+          f"({plot.chance:.2g} expected)")
+
+
+def _show_powder(r, yc):
+    parts = []
+    for i, pat, rows, delta in _powder_parts(r, yc):
+        name = pat.name or "pattern"
+        plot = normal(delta)
+        print(f"{name}: {len(delta)} points, S {np.sqrt(np.mean(delta**2)):.3f}")
+        _show_normal(plot)
+        for s in stretches(pat.x, delta):
+            print(f"  {100 * s.share:4.1f} % of chi^2 from {s.start:.6g} to {s.end:.6g} "
+                  f"({100 * s.points:.0f} % of the points), {'above' if s.mean > 0 else 'below'} "
+                  f"the model by {abs(s.mean):.2g} esds on average"
+                  + (f": {text}" if (text := _lines(r, i, pat, yc[rows], s.start, s.end)) else ""))
+        parts.append((name, plot, pat.axis_name, pat.x, pat.y, delta))
+    return parts
+
+
+def _show_shells(title, format, found):
+    print(f"  {title:<19s}     n  sum Io / Ic     R1      S")
+    for s in found:
+        print(f"  {format % s.start:>8s} - {format % s.end:<8s} {s.count:5d}  {s.ratio:10.3f} "
+              f"{s.R1:8.4f} {s.goof:6.2f}")
+
+
+def _show_crystal(name, st, data, Ic, delta):
+    stol = st.cell.stol(st.group.scattering(data.H))
+    plot = normal(delta)
+    print(f"{name}: {len(delta)} reflections, S {np.sqrt(np.mean(delta**2)):.3f}")
+    _show_normal(plot)
+    _show_shells("sin(theta)/lambda", "%.3f", shells(stol, data.I, Ic, delta))
+    _show_shells("Ic", "%.3g", shells(Ic, data.I, Ic, delta))
+    worst = np.argsort(-abs(delta))[:8]
+    print("  furthest from the model: " + "; ".join(
+        f"{' '.join(f'{v:g}' for v in data.H[k])} by {delta[k]:.1f} esds (Io {data.I[k]:.4g}, "
+        f"Ic {Ic[k]:.4g})" for k in worst))
+    order = np.argsort(stol, kind="stable")
+    return name, plot, "sin(theta) / lambda (1/Å)", stol[order], None, delta[order]
+
+
+def _show_wilson(st, data, strict):
+    try:
+        found = wilson(st, data)
+    except ValueError as e:
+        if strict:
+            raise
+        print(f"no Wilson statistics: {e}")
+        return None
+    spread, L, twin = EXPECTED[found.centric]
+    print(f"Wilson's plot: B {found.B:.2f}({found.esd[1]:.2f}) A^2, that is U "
+          f"{found.B / (8 * np.pi**2):.4f}; scale of |F| {np.sqrt(found.scale):.4g}")
+    print(f"  mean |E^2 - 1| {found.spread:.3f}: 0.968 with a centre of symmetry, 0.736 without; "
+          f"the group has {'one' if found.centric else 'none'}")
+    if np.isfinite(found.L):
+        print(f"  mean |L| {found.L:.3f}: {L:g} for this group, {twin:g} for a twin of two equal "
+              "parts")
+        if found.L < (L + twin) / 2 and found.spread < 0.93 * spread:
+            print("  NOTE: such even intensities mean a twin, or multiple scattering")
+    return found
+
+
+def _show_impacts(r, args):
+    found, same = impacts(r, args.only and (
+        lambda name: any(fnmatchcase(name, p) for p in args.only)))
+    strong = [v for v in found if v.gain >= 9][:args.most]
+    ratio = "Rwp" if isinstance(r, PowderRefinement) else "wR2"
+    if not strong:
+        print(f"none of the {len(found)} parameters that are held would change by 3 esds")
+    else:
+        print(f"held parameters that would lower chi^2 most ({len(found)} looked at), each if it "
+              "alone is freed,\nestimated from the slopes:")
+        width = max(9, *(len(v.name) for v in strong))
+        print(f"  {'parameter':<{width}s} {'now':>11s} {'then':>11s} {'esd':>8s} "
+              f"{'chi^2 / S^2':>12s} {ratio:>8s}")
+        for v in strong:
+            part = reached(r, v)
+            print(f"  {v.name:<{width}s} {v.value:11.5g} {v.value + v.shift:11.5g} {v.esd:8.2g} "
+                  f"{-v.gain:12.1f} {v.wR:8.4f}" + ("  beyond its bounds" if v.beyond else "")
+                  + ("" if part is None or 0.5 < part < 1.5 else "  too far for an estimate: see --try"))
+    if same:
+        print("not to be told from the free ones: " + " ".join(same[:12])
+              + (f" and {len(same) - 12} more" if len(same) > 12 else ""))
+    if args.attempt and strong:
+        print("refined, one after the other:")
+        for v in strong[:args.attempt]:
+            try:
+                a = attempt(r, v.name)
+            except (ValueError, np.linalg.LinAlgError) as e:
+                print(f"  {v.name}: {e}")
+                continue
+            print(f"  {a.name:<{width}s} {v.value:11.5g} {a.value:11.5g} {a.esd:8.2g} "
+                  f"{-a.gain:12.1f} {a.wR:8.4f}" + ("" if a.converged else "  NOT CONVERGED"),
+                  flush=True)
+
+
+def fit_check(args):
+    """Where a fit is bad, whether the esds of the data are right, and which held parameters would
+    mend it."""
+    p = Project.load(args.project)
+    out = Path(args.output or Path(args.project).with_suffix("").as_posix() + "_check")
+    out = out.with_suffix("") if out.suffix == ".png" else out
+    statistics = None
+    if isinstance(p, PowderProject):
+        r = p.refinement()
+    else:
+        data = p.reflections()[0]
+        if args.wilson:
+            sets = p.sets or {"": p}
+            for name in sets:
+                if name:
+                    print(f"{name}:")
+                    p._illuminate(name)
+                statistics = _show_wilson(p.structure, data.sets[name] if name else data, True)
+            return 0
+        r = p.refinement(data)
+    if args.wilson:
+        raise ValueError("--wilson is for crystals")
+    if args.as_is:
+        if isinstance(r, PowderRefinement):
+            r.released = sum(r.stages, [])
+        result = r.evaluate()
+    else:
+        result = r.refine(cycles=p.settings.get("cycles", 50))
+        if not result.converged:
+            print("NOT CONVERGED: what follows is of no use until the refinement does")
+    ratio = f"Rwp {result.Rwp:.4f}" if hasattr(result, "Rwp") else \
+        f"R1 {result.R1:.4f}, wR2 {result.wR2:.4f}"
+    print(f"{ratio}, S {result.goof:.3f}, {result.n_parameters} parameters")
+    yc = r.calculate()[0]
+    if isinstance(r, PowderRefinement):
+        parts = _show_powder(r, yc)
+    else:
+        delta = (r.y - yc) * np.sqrt(r._weights(yc))
+        if isinstance(r, JointRefinement):
+            parts = []
+            for name, rows in r.rows.items():
+                r.illuminate(name)
+                parts.append(_show_crystal(name, r.structure, r.sets[name].data, yc[rows],
+                                           delta[rows]))
+            r.illuminate()
+        else:
+            parts = [_show_crystal(p.doc.get("title", "data"), r.structure, r.data, yc, delta)]
+            statistics = _show_wilson(r.structure, r.data, False)
+    plot_check(f"{out}.png", parts, statistics)
+    print(f"wrote {out}.png", flush=True)
+    if args.most:
+        _show_impacts(r, args)
+    return 0 if result.converged else 1
+
+
+def add(sub):
+    c = sub.add_parser("fit-check", help="where a fit is bad, whether its esds are right, and "
+                       "which held parameters would mend it")
+    c.add_argument("project", help="refined, or it is refined first; nothing but the drawing is "
+                   "written")
+    c.add_argument("--as-is", action="store_true", help="do not refine first")
+    c.add_argument("--only", nargs="+", metavar="NAME", help="look at these parameters, such as "
+                   "'*.occ'")
+    c.add_argument("--most", type=int, default=15, metavar="N", help="how many parameters to list "
+                   "(15); 0 leaves them out, which is quicker with 'dynamical'")
+    c.add_argument("--try", type=int, default=0, metavar="N", dest="attempt", help="refine with "
+                   "each of the first N of them, to see what they really do (0)")
+    c.add_argument("--wilson", action="store_true", help="only the statistics of a crystal's "
+                   "intensities")
+    c.add_argument("-o", "--output", help="name of the drawing (PROJECT_check.png)")
+    c.set_defaults(run=fit_check)

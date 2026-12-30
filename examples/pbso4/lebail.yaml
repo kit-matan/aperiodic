@@ -1,0 +1,17 @@
+title: PbSO4 Le Bail
+# See README.md for where the data come from.
+phases:
+  - name: PbSO4
+    cell: [8.48, 5.398, 6.958, 90, 90, 90]
+    symmetry: P n m a
+    lebail: true
+patterns:
+  - {name: d1a, file: neutron.gsa, format: gsas, radiation: neutron, wavelength: 1.909,
+     limits: [19.15, 153.14], background: 6,
+     profile: {U: 0.2, V: -0.42, W: 0.36, X: 0.05, SHL: 0.002}}
+refine:
+  free:                          # each line adds to those before
+    - ["b*"]
+    - [zero, "PbSO4:[abc]"]
+    - [W]
+    - [U, V, X]

@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aperiodic</title>
+<style>
+:root { color-scheme: light dark; --ground:#f6f7f8; --paper:#fff; --ink:#1b2126; --quiet:#5b6670;
+  --line:#d8dde1; --accent:#0b6e75; --soft:#e2f0f0; --bad:#a8321f; --badsoft:#fbeae6;
+  --observed:#1b2126; --calculated:#c4411a; --background:#6b8f1f; --difference:#2563a8; }
+@media (prefers-color-scheme: dark) { :root { --ground:#14181b; --paper:#1c2125; --ink:#e6eaed;
+  --quiet:#9aa6af; --line:#333b41; --accent:#5cc0c6; --soft:#1d3a3c; --bad:#f0937f; --badsoft:#3b231d;
+  --observed:#e6eaed; --calculated:#ff8a5c; --background:#a5c957; --difference:#7fb2ec; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--ground); color:var(--ink); font:14px/1.45 system-ui, sans-serif;
+  height:100vh; display:grid; grid-template-rows:auto auto 1fr; }
+button, input, select, textarea { font:inherit; color:inherit; }
+button { background:var(--paper); border:1px solid var(--line); border-radius:6px; padding:5px 12px; cursor:pointer; }
+button:hover:not(:disabled) { border-color:var(--accent); }
+button:disabled { opacity:.45; cursor:default; }
+button.main { background:var(--accent); border-color:var(--accent); color:var(--paper); }
+input, select, textarea { background:var(--paper); border:1px solid var(--line); border-radius:6px; padding:5px 8px; }
+:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+header { display:flex; gap:10px; align-items:center; padding:10px 16px; background:var(--paper);
+  border-bottom:1px solid var(--line); flex-wrap:wrap; }
+header h1 { font-size:15px; margin:0 6px 0 0; }
+#file { max-width:340px; }
+#figures { color:var(--quiet); margin-left:auto; font-variant-numeric:tabular-nums; }
+nav { display:flex; gap:2px; padding:0 16px; background:var(--paper); border-bottom:1px solid var(--line); }
+nav button { border:0; border-radius:0; background:none; padding:8px 14px; border-bottom:2px solid transparent; color:var(--quiet); }
+nav button[aria-selected=true] { color:var(--ink); border-color:var(--accent); font-weight:600; }
+main { min-height:0; display:grid; grid-template-rows:auto 1fr; }
+#problem { background:var(--badsoft); color:var(--bad); padding:8px 16px; white-space:pre-wrap; }
+[hidden] { display:none !important; }
+section { grid-row:2; min-height:0; height:100%; display:flex; flex-direction:column; padding:12px 16px; gap:10px; overflow:auto; }
+.bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.quiet { color:var(--quiet); }
+.scroll { flex:1; min-height:0; overflow:auto; background:var(--paper); border:1px solid var(--line); border-radius:8px; }
+table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
+th { position:sticky; top:0; background:var(--paper); text-align:left; font-weight:600; color:var(--quiet); z-index:1; }
+th, td { padding:3px 12px; border-bottom:1px solid var(--line); white-space:nowrap; }
+td input[type=text] { width:130px; padding:2px 6px; text-align:right; }
+tr.group td { background:var(--ground); font-weight:600; }
+tr.changed td { background:var(--soft); }
+canvas { display:block; width:100%; height:100%; touch-action:none; }
+.plot { position:relative; flex:1; min-height:260px; background:var(--paper); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+#imageside { padding:10px 12px; display:flex; flex-direction:column; gap:10px; } #imageside .fields { display:flex; flex-wrap:wrap; gap:8px; } #imageside .fields[hidden] { display:none; }
+#geometry { white-space:pre-wrap; } .over { display:flex; flex-direction:column; gap:3px; color:var(--quiet); } .over > * { color:var(--ink); }
+#masks .bar { justify-content:space-between; flex-wrap:nowrap; padding:2px 0; } #masks button { padding:0 7px; } #masks span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.beside { flex:1; min-height:0; display:grid; gap:10px; grid-template-columns:minmax(0,1fr) 330px; }
+#manynames label { display:block; white-space:nowrap; }
+button[aria-pressed=true] { border-color:var(--accent); background:var(--soft); }
+.tip { position:absolute; pointer-events:none; background:var(--ink); color:var(--paper); padding:4px 8px; border-radius:5px; font-size:12px; white-space:pre; z-index:2; }
+#legend { display:flex; gap:12px; flex-wrap:wrap; }
+.swatch { display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:5px; border:1px solid var(--line); vertical-align:-1px; }
+#form { display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:10px 16px; }
+#form label { display:flex; flex-direction:column; gap:3px; }
+#form label.check { flex-direction:row; align-items:baseline; gap:7px; }
+#form small { color:var(--quiet); }
+pre { margin:0; padding:10px 12px; font:12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space:pre-wrap; }
+#text { flex:1; min-height:200px; resize:none; font:13px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space:pre; }
+#results { display:flex; gap:8px; flex-wrap:wrap; align-items:flex-start; }
+#model fieldset { border:1px solid var(--line); border-radius:8px; background:var(--paper); padding:10px 14px 14px; margin:0; min-width:0; }
+#model legend { font-weight:600; padding:0 6px; }
+.fields { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:flex-end; }
+.fields label { display:flex; flex-direction:column; gap:3px; color:var(--quiet); }
+.fields label > * { color:var(--ink); }
+.fields label.check { flex-direction:row; align-items:center; gap:6px; padding-bottom:6px; }
+.fields textarea { font:13px/1.45 ui-monospace, Menlo, Consolas, monospace; }
+#atoms td, #atoms th { padding:3px 4px; }
+#atoms th { white-space:normal; vertical-align:bottom; }
+#atoms td input { padding:2px 5px; text-align:left; }
+#atoms td input.short { width:58px; } #atoms td input.place { width:92px; } #atoms td input.long { width:150px; } #atoms td input.count { width:44px; }
+#atoms td button { padding:1px 8px; }
+.entry { padding:8px 0; border-bottom:1px solid var(--line); margin-bottom:10px; }
+#picture img { max-width:100%; background:#fff; border-radius:8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Aperiodic</h1>
+  <select id="file" aria-label="Project"></select>
+  <button id="reload" title="Read the file again">Reload</button>
+  <button id="undo" disabled>Undo</button>
+  <button id="refine" class="main">Refine</button>
+  <span id="busy" class="quiet" role="status"></span>
+  <span id="figures"></span>
+  <a id="manual" target="_blank">Manual</a>
+  <button id="quit" hidden>Quit</button>
+</header>
+<nav role="tablist">
+  <button role="tab" data-tab="parameters">Parameters</button>
+  <button role="tab" data-tab="model">Model</button>
+  <button role="tab" data-tab="structure">Structure</button>
+  <button role="tab" data-tab="fit">Fit</button>
+  <button role="tab" data-tab="many">Patterns</button>
+  <button role="tab" data-tab="images">Images</button>
+  <button role="tab" data-tab="run">Commands</button>
+  <button role="tab" data-tab="source">Text</button>
+</nav>
+<main>
+  <div id="problem" role="alert" hidden></div>
+  <section id="parameters">
+    <div class="bar">
+      <input id="filter" type="search" placeholder="Show only, such as Fe1 or .x" aria-label="Filter">
+      <label><input id="onlyfree" type="checkbox"> only what is refined</label>
+      <span id="count" class="quiet"></span>
+      <button id="hang" aria-pressed="false">Correlations</button>
+      <button id="hangpicture" data-picture="matrix" hidden>Save picture</button>
+      <span id="pending" class="bar" hidden><span id="changes"></span>
+        <button id="apply" class="main">Apply</button><button id="discard">Discard</button></span>
+    </div>
+    <div id="hanging" class="beside" hidden>
+      <div class="plot"><canvas id="matrix"></canvas><div class="tip" hidden></div></div>
+      <div class="scroll"><table><tbody id="strongest"></tbody></table></div></div>
+    <div class="scroll" id="listed"><table><thead><tr><th>Refine</th><th>Parameter</th><th>Value</th><th>State</th></tr></thead>
+      <tbody id="rows"></tbody></table></div>
+  </section>
+  <section id="model">
+    <div class="bar">
+      <button id="newcrystal">New: single crystal</button>
+      <button id="newpowder">New: powder</button>
+      <span id="making" class="bar" hidden><button id="savemodel" class="main">Save model</button><button id="dropmodel">Discard</button></span>
+      <span id="modelnote" class="quiet"></span>
+    </div>
+    <div id="forms" style="display:flex; flex-direction:column; gap:12px"></div>
+    <datalist id="files"></datalist>
+  </section>
+  <section id="structure">
+    <div class="bar">
+      <select id="which" aria-label="Structure"></select>
+      <label>cells <input id="cells" value="1 1 1" size="6"></label>
+      <label><input id="complete" type="checkbox" checked> whole molecules</label>
+      <label><input id="labels" type="checkbox"> labels</label>
+      <select id="style" aria-label="Atoms drawn as"><option value="">balls</option><option value="1.5382">ellipsoids, 50 %</option><option value="2.5003">ellipsoids, 90 %</option></select>
+      <label id="solids" hidden><input id="solid" type="checkbox"> polyhedra</label>
+      <span>along <button data-along="0">a</button> <button data-along="1">b</button> <button data-along="2">c</button></span>
+      <label id="phase" hidden>t <input id="t" type="range" min="0" max="1" step="0.02" value="0"> <span id="tvalue">0.00</span> <button id="play" type="button">Play</button></label>
+      <button data-picture="scene">Save picture</button>
+      <span id="measured" class="quiet">drag to turn, wheel to zoom, click atoms to measure</span>
+    </div>
+    <div id="legend"></div>
+    <div class="plot"><canvas id="scene"></canvas><div class="tip" hidden></div></div>
+  </section>
+  <section id="fit">
+    <div class="bar">
+      <select id="pattern" aria-label="Pattern"></select>
+      <button id="calculate" hidden>Calculate</button>
+      <label id="mouses">mouse: <select id="mouse"><option value="">enlarge</option><option value="limits">range that is used</option><option value="exclude">leave ranges out</option>
+        <option value="points">background points</option><option value="lines">single lines</option></select></label>
+      <button id="whole">Whole range</button>
+      <button id="unmark" hidden></button>
+      <button id="omit" hidden></button>
+      <button data-picture="curve">Save picture</button>
+      <span id="fitnote" class="quiet"></span>
+    </div>
+    <div class="plot"><canvas id="curve"></canvas><div class="tip" hidden></div></div>
+  </section>
+  <section id="many">
+    <div class="bar">
+      <select id="manystyle" aria-label="Drawn as"><option value="curves">above each other</option><option value="map">as a map</option></select>
+      <select id="manywhat" aria-label="What is shown"><option>observed</option><option>calculated</option><option>difference</option></select>
+      <label>over <select id="manyaxis"><option value="own">what was measured</option><option>d</option><option>Q</option></select></label>
+      <label id="manywave" hidden>wavelength of files <input id="wavelength" size="7" value="1.5406"> Å</label>
+      <label id="manyshift">apart <input id="shift" type="range" min="0" max="1" step="0.01" value="0.15"></label>
+      <label><input id="manysame" type="checkbox"> same height</label>
+      <label><input id="manyroot" type="checkbox"> square root</label>
+      <button id="manywhole">Whole range</button>
+      <button data-picture="stack">Save picture</button>
+      <span id="manynote" class="quiet"></span>
+    </div>
+    <div class="beside" style="grid-template-columns:240px 1fr">
+      <div class="scroll" style="padding:8px 10px">
+        <div class="bar" style="margin-bottom:6px"><input id="manyfilter" type="search" placeholder="Show only" aria-label="Show only names with" style="width:96px"><button id="manyall">All</button><button id="manynone">None</button></div>
+        <div id="manynames"></div></div>
+      <div class="plot"><canvas id="stack"></canvas><div class="tip" hidden></div></div>
+    </div>
+  </section>
+  <section id="images">
+    <div class="bar">
+      <select id="imagefile" aria-label="Image" style="max-width:300px"></select>
+      <label>mouse: <select id="imagemouse"><option value="">enlarge</option><optgroup label="Leave out"><option value="spot">a circle</option><option value="box">a rectangle</option><option value="polygon">a polygon</option>
+        <option value="ring">a ring</option><option value="arc">a part of a ring</option><option value="sector">a sector</option></optgroup>
+        <optgroup label="To calibrate"><option value="centre">centre of the beam</option><option value="points">points on one ring</option></optgroup></select></label>
+      <button id="imagewhole">Whole image</button>
+      <label>darkness <input id="bright" type="range" style="vertical-align:middle" min="0" max="1" step="0.01" value="0.5"></label>
+      <button data-picture="detectorimage">Save picture</button>
+      <button id="calibrate">Calibrate …</button><button id="integrate">Integrate …</button>
+      <span id="imagenote" class="quiet"></span>
+    </div>
+    <div class="beside" style="grid-template-columns:minmax(0,1fr) 290px">
+      <div class="plot"><canvas id="detectorimage"></canvas><div class="tip" hidden></div></div>
+      <div class="scroll" id="imageside">
+        <label class="over">detector<select id="detector"></select></label>
+        <div id="unknown" class="fields">
+          <label class="over">wavelength, Å<input id="imagewave" size="8"></label><label class="over">distance, mm<input id="imagedistance" size="8"></label>
+          <label class="over">pixel, mm<input id="imagepixel" size="8"></label></div>
+        <label class="over">mirrored<select id="turned"><option value="">as in the file</option><option value="x">along the rows</option><option value="y">along the columns</option><option value="xy">both</option>
+          <option value="t">rows and columns exchanged</option><option value="tx">exchanged, then the rows</option><option value="ty">exchanged, then the columns</option><option value="txy">exchanged, then both</option></select></label>
+        <div class="fields"><label class="over">rings of<select id="sample"></select></label><label class="over">down to d, Å<input id="shortest" size="5" value="1"></label></div>
+        <div id="othercell" class="fields" hidden><label class="over">cell<input id="ringcell" size="14" placeholder="5.43, or six"></label><label class="over">space group<input id="ringgroup" size="9" placeholder="P 1"></label></div>
+        <div id="geometry" class="quiet"></div>
+        <div id="given" class="quiet"></div>
+        <div id="masks"></div>
+        <div class="bar"><input id="newmask" placeholder="above 60000" aria-label="Another mask" style="width:150px"><button id="addmask">Leave out</button></div>
+      </div>
+    </div>
+  </section>
+  <section id="run">
+    <div class="bar"><select id="command" aria-label="Command"></select><span id="about" class="quiet"></span></div>
+    <form id="form"></form>
+    <div class="bar"><button id="go" class="main">Run</button><button id="stop" disabled>Stop</button>
+      <span id="state" class="quiet"></span></div>
+    <div id="results"></div><div id="picture"></div>
+    <div class="scroll" style="min-height:180px"><pre id="output"></pre></div>
+  </section>
+  <section id="source">
+    <div class="bar"><button id="save" class="main" disabled>Save</button>
+      <button id="saveas">Save as …</button>
+      <span class="quiet">The project file itself. The manual describes its lines.</span></div>
+    <textarea id="text" spellcheck="false" aria-label="Project text"></textarea>
+  </section>
+</main>
+<script>
+"use strict";
+const KEY = new URLSearchParams(location.search).get("key");
+const $ = id => document.getElementById(id);
+const el = (tag, set = {}, ...children) => {
+  const e = Object.assign(document.createElement(tag), set);
+  e.append(...children);
+  return e;
+};
+const colour = name => getComputedStyle(document.documentElement).getPropertyValue("--" + name).trim();
+let begun, project = null, changes = {values: {}, hold: new Set(), release: new Set()}, tab = "parameters";
+
+async function ask(name, body = {}) {
+  let r;
+  try {
+    r = await fetch("/api/" + name, {method: "POST", headers: {"X-Key": KEY}, body: JSON.stringify(body)});
+  } catch { throw new Error("The program behind this page has ended. Start `aperiodic gui` again."); }
+  const out = await r.json();
+  if (!r.ok) throw new Error(out.error);
+  return out;
+}
+function complain(e) { $("problem").textContent = e ? (e.message || e) : ""; $("problem").hidden = !e; }
+let waiting = 0;
+async function busy(what, work) {               // one thing at a time shows; errors go on top
+  waiting++; $("busy").textContent = what;
+  try { complain(null); return await work(); } catch (e) { complain(e); }
+  finally { if (!--waiting) $("busy").textContent = ""; }
+}
+
+// Projects ---------------------------------------------------------------------------------
+const touched = () => Object.keys(changes.values).length + changes.hold.size + changes.release.size;
+const unsaved = () => making || project && ($("text").value !== project.text || touched());
+const mayLeave = () => !unsaved() || confirm("There are changes that are not saved. Leave them?");
+
+function listProjects(names) {
+  const now = project ? project.name : "";
+  $("file").replaceChildren(...(names.length ? names : [""]).map(n => el("option", {value: n, textContent: n || "no projects here"})));
+  if (names.includes(now)) $("file").value = now;
+}
+let shown = null;
+function show(p) {
+  project = p;
+  made = null; making = creating = false; $("making").hidden = true; $("modelnote").textContent = "";
+  if (![...$("file").options].some(o => o.value === p.name)) ask("list").then(l => listProjects(l.projects));
+  $("file").value = p.name;
+  document.title = p.name + " – Aperiodic";
+  $("text").value = p.text;
+  $("save").disabled = true;
+  $("undo").disabled = !p.undo;
+  changes = {values: {}, hold: new Set(), release: new Set()};
+  complain(p.problem);
+  const f = p.fit;
+  $("figures").textContent = f && f.kind === "crystal"
+    ? `R1 ${(100 * f.R1).toFixed(2)} %   wR2 ${(100 * f.wR2).toFixed(2)} %   ${f.reflections} reflections` : "";
+  $("which").replaceChildren(...p.structures.map(s => el("option", {textContent: s})));
+  $("calculate").hidden = !p.dynamical;
+  if (p.name !== shown) $("filter").value = "";
+  if (p.name !== shown) { range = null; tall = 1; }
+  shown = p.name; drawing = null; matrix = null; showMatrix(false);
+  showParameters(); showFit(); showTab(tab); fillForm(true);
+}
+const open = name => busy("reading " + name, async () => show(await ask("open", {project: name})));
+
+$("file").onchange = () => { if (mayLeave()) open($("file").value); else $("file").value = project.name; };
+$("reload").onclick = async () => { listProjects((await ask("list")).projects); if (project && mayLeave()) open(project.name); };
+$("quit").onclick = async () => {
+  if (!mayLeave()) return;
+  await ask("quit");
+  document.body.replaceChildren(el("p", {textContent: "Aperiodic has ended. This page can be closed."}));
+};
+$("undo").onclick = () => { if (mayLeave()) busy("", async () => show(await ask("undo", {project: project.name}))); };
+$("refine").onclick = () => { showTab("run"); $("command").value = "refine"; fillForm(); run(); };
+
+function showTab(name) {
+  tab = name;
+  for (const b of document.querySelectorAll("nav button")) b.setAttribute("aria-selected", b.dataset.tab === name);
+  for (const s of document.querySelectorAll("main section")) s.hidden = s.id !== name;
+  if (name === "model" && !made) getModel();
+  if (name === "structure" && !drawing) getScene();
+  if (name === "structure") drawScene();
+  if (name === "fit") drawFit();
+  if (name === "many") many ? drawMany() : listMany();
+  if (name === "parameters") drawMatrix();
+  if (name === "images") plates ? drawImage() : listImages();
+}
+document.querySelector("nav").onclick = e => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); };
+
+// Parameters -------------------------------------------------------------------------------
+const STATES = {free: "", follows: "follows another", held: "held", symmetry: "fixed by symmetry"};
+function showParameters() {
+  const wanted = $("filter").value.trim().toLowerCase(), rows = [];
+  let group = null, n = 0;
+  for (const p of project.parameters) {
+    if (wanted && !p.name.toLowerCase().includes(wanted)) continue;
+    if ($("onlyfree").checked && p.state !== "free") continue;
+    const dot = p.name.indexOf("."), own = dot > 0 ? p.name.slice(0, dot) : "general";
+    if (own !== group) rows.push(el("tr", {className: "group"}, el("td", {colSpan: 4, textContent: group = own})));
+    n++;
+    const may = p.state === "free" || p.state === "held";
+    const on = el("input", {type: "checkbox", disabled: !may, ariaLabel: "refine " + p.name,
+      checked: changes.release.has(p.name) || (p.state === "free" && !changes.hold.has(p.name))});
+    const value = el("input", {type: "text", disabled: !may, ariaLabel: "value of " + p.name,
+      value: changes.values[p.name] ?? (p.value === null ? "" : +p.value.toPrecision(8))});
+    const tr = el("tr", {}, el("td", {}, on), el("td", {textContent: p.name}), el("td", {}, value),
+      el("td", {className: "quiet", textContent: STATES[p.state] + (p.by && p.by.length ? ` by ${p.by.join(", ")}` : "")}));
+    const mark = () => { tr.className = p.name in changes.values || changes.hold.has(p.name) || changes.release.has(p.name) ? "changed" : ""; pending(); };
+    on.onchange = () => {
+      changes.hold.delete(p.name); changes.release.delete(p.name);
+      if (on.checked !== (p.state === "free")) changes[on.checked ? "release" : "hold"].add(p.name);
+      mark();
+    };
+    value.onchange = () => {
+      const v = value.value.trim(), x = Number(v);
+      if (!v || !Number.isFinite(x)) { delete changes.values[p.name]; value.value = p.value === null ? "" : +p.value.toPrecision(8); }
+      else if (x === +(p.value ?? NaN).toPrecision(8)) delete changes.values[p.name];
+      else changes.values[p.name] = x;
+      mark();
+    };
+    mark();
+    rows.push(tr);
+  }
+  $("rows").replaceChildren(...rows);
+  const free = project.parameters.filter(p => p.state === "free").length;
+  $("count").textContent = project.parameters.length ? `${n} of ${project.parameters.length} shown, ${free} are refined` : project.powder && project.fit ? "Without a phase there is nothing to refine here; the command `lines` fits single lines." : "This project has no data, so nothing can be refined.";
+  pending();
+}
+const commentsMayGo = () => !/(^|\s)#/m.test(project.text.replace(/^(#.*\n)+/, "")) || confirm("The file has comments below its first lines. They will be lost. Go on?");
+function pending() {
+  const n = touched();
+  $("pending").hidden = !n;
+  $("changes").textContent = n === 1 ? "1 change" : `${n} changes`;
+}
+$("filter").oninput = $("onlyfree").onchange = showParameters;
+$("discard").onclick = () => { changes = {values: {}, hold: new Set(), release: new Set()}; showParameters(); };
+$("apply").onclick = () => {
+  if ($("text").value !== project.text) return complain("The text has changes too: save it or reload first.");
+  if (making) return complain("The model has changes too: save or discard them first.");
+  if (!commentsMayGo()) return;
+  busy("writing", async () => show(await ask("edit", {project: project.name, values: changes.values,
+    hold: [...changes.hold], release: [...changes.release], before: project.text})));
+};
+
+// How the parameters hang together
+let matrix = null;
+function showMatrix(on) {
+  $("hang").setAttribute("aria-pressed", on); $("hanging").hidden = $("hangpicture").hidden = !on; $("listed").hidden = on;
+  $("hang").disabled = !project || !project.parameters.some(p => p.state === "free");
+  if (on) drawMatrix();
+}
+$("hang").onclick = () => {
+  if (!$("hanging").hidden) return showMatrix(false);
+  if (matrix) return showMatrix(true);
+  busy("calculating", async () => {
+    matrix = await ask("correlations", {project: project.name});
+    const row = (a, b, v) => el("tr", {}, el("td", {textContent: a}), el("td", {textContent: b}), el("td", {textContent: v}));
+    $("strongest").replaceChildren(
+      ...matrix.undetermined.map(names => el("tr", {}, el("td", {colSpan: 3, style: "white-space:normal; color:var(--bad)", textContent: "not determined by the data: " + names.join(", ")}))),
+      ...matrix.strongest.map(([a, b, v]) => row(a, b, v.toFixed(3))),
+      ...(matrix.strongest.length ? [] : [el("tr", {}, el("td", {className: "quiet", textContent: "No two hang together by more than 0.5."}))]));
+    showMatrix(true);
+  });
+};
+function shade(v) {                              // red with each other, blue against each other
+  const [r, g, b] = v > 0 ? [196, 65, 26] : [37, 99, 168], k = Math.abs(v) ** 1.3;
+  return `rgba(${r},${g},${b},${k})`;
+}
+function squares(w, h) {                        // where the matrix lies on its canvas
+  const n = matrix.names.length, small = Math.min(w, h), room = small / n < 9 ? 12 : 120, side = (small - room - 12) / n;
+  return {n, room, side, names: side >= 9};
+}
+function drawMatrix() {
+  if (tab !== "parameters" || !matrix || $("hanging").hidden) return;
+  const [c, w, h] = sheet($("matrix")), {n, room, side, names} = squares(w, h);
+  c.fillStyle = colour("line"); c.fillRect(room - 1, room - 1, n * side + 2, n * side + 2);
+  c.fillStyle = colour("paper"); c.fillRect(room, room, n * side, n * side);
+  matrix.matrix.forEach((row, i) => row.forEach((v, j) => { c.fillStyle = shade(v); c.fillRect(room + j * side, room + i * side, side - (side > 6 ? .5 : 0), side - (side > 6 ? .5 : 0)); }));
+  if (!names) return;
+  c.fillStyle = colour("quiet"); c.font = Math.min(12, side) + "px system-ui, sans-serif";
+  const cut = s => { while (c.measureText(s).width > room - 12) s = s.slice(0, -2) + "…"; return s; };
+  matrix.names.forEach((name, i) => {
+    const at = room + (i + .5) * side;
+    c.textAlign = "right"; c.fillText(cut(name), room - 6, at + 4);
+    c.save(); c.translate(at + 4, room - 6); c.rotate(-Math.PI / 2); c.textAlign = "left"; c.fillText(cut(name), 0, 0); c.restore();
+  });
+}
+$("matrix").onpointermove = e => {
+  if (!matrix) return;
+  const {n, room, side} = squares($("matrix").clientWidth, $("matrix").clientHeight);
+  const [j, i] = [e.offsetX, e.offsetY].map(v => Math.floor((v - room) / side)), on = i >= 0 && j >= 0 && i < n && j < n;
+  tip($("matrix"), e.offsetX, e.offsetY, on ? `${matrix.names[i]}\n${matrix.names[j]}\n${matrix.matrix[i][j].toFixed(3)}` : "");
+};
+$("matrix").onpointerleave = () => tip($("matrix"));
+
+// The model --------------------------------------------------------------------------------
+let made = null, making = false, creating = false, phaseShown = 0;     // the forms, as model.py gives them
+const WAVES = {disp: "displacement", U_mod: "U", occ_mod: "occupancy", moment_mod: "moment"};
+function getModel() {
+  if (creating) return showModel();
+  if (!project) return;
+  const name = project.name;
+  busy("reading the model", async () => {
+    made = null; $("forms").replaceChildren();
+    const m = await ask("model", {project: name});
+    if (creating || !project || project.name !== name) return;
+    made = m; making = false; showModel();
+  });
+}
+const alter = () => { making = true; $("making").hidden = false; };
+function field(name, of, key, set = {}, hint = "") {        // an input that writes into the form
+  const {rows, options, list, ...rest} = set, value = of[key];
+  const kind = options ? "select" : rows ? "textarea" : "input";
+  const i = el(kind, rest, ...(options || []).map(o => el("option", {value: o, textContent: o || "–"})));
+  if (rows) i.rows = rows;
+  if (rest.type === "checkbox") i.checked = !!value; else i.value = value ?? "";
+  if (hint) i.title = hint;
+  if (list) i.setAttribute("list", list);
+  i.oninput = () => { of[key] = rest.type === "checkbox" ? i.checked : i.value; alter(); };
+  if (!name) return i;
+  return rest.type === "checkbox" ? el("label", {className: "check"}, i, name) : el("label", {}, name, i);
+}
+const line = (...items) => el("div", {className: "fields"}, ...items.filter(Boolean));
+const box = (title, ...items) => el("fieldset", {}, el("legend", {textContent: title}), ...items);
+const gap = () => el("div", {style: "height:10px"});
+
+function showModel() {
+  $("making").hidden = !making;
+  if (!made) return $("forms").replaceChildren();
+  const m = made, out = [];
+  phaseShown = Math.min(phaseShown, m.structures.length - 1);
+  $("modelnote").textContent = creating ? "a new project; Save model asks for its name" : "";
+  $("files").replaceChildren(...m.files.map(f => el("option", {value: f})));
+  out.push(box("Project", line(field("title", m, "title", {size: 34}),
+    !m.powder && field("radiation", m, "radiation", {options: ["xray", "neutron", "electron"]}),
+    !m.powder && field("wavelength (Å)", m, "wavelength", {size: 9}))));
+  if (m.powder) {
+    const which = el("select", {ariaLabel: "Phase"}, ...m.structures.map((s, k) => el("option", {value: k, textContent: s.name})));
+    which.value = phaseShown;
+    which.onchange = () => { phaseShown = +which.value; showModel(); };
+    out.push(line(el("label", {}, "phase", which),
+      el("button", {textContent: "Add phase", onclick: () => { let n = 1; while (m.structures.some(s => s.name === "phase" + n)) n++;
+        m.structures.push({was: null, name: "phase" + n, cell: ["10", "10", "10", "90", "90", "90"], q: "", waves: "", symmetry: "P 1", atoms: [], rigid: [], riding: [], restraints: [], lebail: false, more: []});
+        phaseShown = m.structures.length - 1; alter(); showModel(); }}),
+      el("button", {textContent: "Remove phase", disabled: m.structures.length < 2, onclick: () => { m.structures.splice(phaseShown, 1); alter(); showModel(); }})));
+  }
+  const s = m.structures[phaseShown];
+  out.push(showCell(m, s), showAtoms(m, s), showGroups(m, s), showRestraints(m, s));
+  if (m.powder) m.patterns.forEach((p, k) => out.push(showPattern(m, p, k)));
+  else out.push(box("Data", line(field("file", m.data, "file", {list: "files", size: 30}),
+    field("format", m.data, "format", {options: m.formats}, "hkl: h k l I sigma in columns; hklm, hklmn...: with satellite indices; shelx: HKLF 4; shelx5: HKLF 5"),
+    field("merge equivalents", m.data, "merge", {type: "checkbox"}))), showTwin(m));
+  if (m.powder) out.push(line(el("button", {textContent: "Add pattern", onclick: () => {
+    m.patterns.push({was: null, name: m.patterns.length ? "pattern" + (m.patterns.length + 1) : "", file: "", radiation: "xray", limits: "", ...POWDER});
+    alter(); showModel(); }})));
+  $("forms").replaceChildren(...out);
+}
+function showCell(m, s) {
+  const grow = el("button", {textContent: "Extend by q", title: "Writes the operations of the space group for the vectors q, without shifts along the new axes",
+    onclick: () => busy("", async () => {
+      const g = await ask("grow", {symmetry: s.symmetry, q: s.q});
+      s.symmetry = g.symmetry; alter(); showModel();
+      $("modelnote").textContent = `${g.operations} of ${g.of} operations keep q; add the shifts of x4 that the superspace group has`;
+    })});
+  return box("Cell and symmetry", line(m.powder && field("phase name", s, "name", {size: 12}),
+    ...["a", "b", "c", "α", "β", "γ"].map((n, k) => field(n, s.cell, k, {size: 9})),
+    m.powder && field("Le Bail (intensities free, no atoms needed)", s, "lebail", {type: "checkbox"})), gap(),
+    line(field("space group symbol, or operations one below another", s, "symmetry", {rows: s.symmetry.includes("\n") ? 8 : 3, cols: 44}),
+      field("modulation vectors q, one on each line", s, "q", {rows: 3, cols: 26}, "none for an ordinary structure"),
+      field("waves (only with several q)", s, "waves", {rows: 3, cols: 16}, "each wave as whole multiples of the vectors, such as 1 0 / 0 1 / 1 1"), grow), gap(),
+    el("div", {className: "quiet", textContent: [s.about, s.more && s.more.length ? `in the text also: ${s.more.join(", ")}` : ""].filter(Boolean).join("   ")}));
+}
+function showAtoms(m, s) {
+  const modulated = s.q.trim() || s.atoms.some(a => Object.values(a.waves).some(n => +n)), neutron = m.powder ? m.patterns.some(p => p.radiation === "neutron") : m.radiation === "neutron";
+  const magnetic = neutron || s.atoms.some(a => a.ion);
+  const heads = ["Label", "Element", "x", "y", "z", "Occupancy", "U (one number or six)", "six", ...(magnetic ? ["Magnetic ion", "g", "Moment (µB)"] : []),
+    ...(modulated ? [...Object.values(WAVES).slice(0, magnetic ? 4 : 3).map(w => w + " waves"), "Crenel"] : []), "Sites", ""];
+  const cell = i => el("td", {}, i), rows = s.atoms.map((a, k) => {
+    const at = (key, c, more = {}, of = a) => cell(field("", of, key, {className: c, ariaLabel: `${a.label} ${key}`, type: "text", ...more}));
+    const six = el("input", {type: "checkbox", checked: a.anisotropic ?? a.U.trim().split(/\s+/).length === 6, ariaLabel: `${a.label} anisotropic`, title: "converted when the model is saved"});
+    six.onchange = () => { a.anisotropic = six.checked; alter(); };
+    const u = at("U", "long"); u.firstChild.addEventListener("input", () => { delete a.anisotropic; six.checked = a.U.trim().split(/\s+/).length === 6; });
+    return el("tr", {}, at("label", "short"), at("element", "short"), ...[0, 1, 2].map(j => cell(field("", a.x, j, {className: "place", type: "text", ariaLabel: `${a.label} ${"xyz"[j]}`}))),
+      at("occ", "short"), u, cell(six),
+      ...(magnetic ? [at("ion", "short", {placeholder: "none", title: "such as Fe3+"}), at("g", "count"), at("moment", "place", {placeholder: "none", title: "along a, b, c; empty: a moment from waves only, or none"})] : []),
+      ...(modulated ? [...Object.keys(WAVES).slice(0, magnetic ? 4 : 3).map(w => at(w, "count", {type: "number", min: 0, max: 20}, a.waves)), at("crenel", "place", {placeholder: "centre width", title: "with several vectors q: a centre and a width for each"})] : []),
+      el("td", {className: "quiet", textContent: a.multiplicity ?? ""}),
+      el("td", {}, el("button", {textContent: "Copy", onclick: () => { s.atoms.splice(k + 1, 0, {...structuredClone(a), was: null, multiplicity: null, label: fresh(s, a.element)}); alter(); showModel(); }}), " ",
+        el("button", {textContent: "Remove", onclick: () => { s.atoms.splice(k, 1); alter(); showModel(); }})));
+  });
+  const add = el("button", {textContent: "Add atom", onclick: () => {
+    s.atoms.push({was: null, label: fresh(s, "C"), element: "C", x: ["0", "0", "0"], U: "0.01", occ: "1", ion: "", g: "", moment: "", crenel: "", waves: {disp: 0, U_mod: 0, occ_mod: 0, moment_mod: 0}, more: []});
+    alter(); showModel(); }});
+  return box("Atoms", el("div", {style: "overflow:auto; max-height:46vh"}, el("table", {id: "atoms"}, el("thead", {}, el("tr", {}, ...heads.map(h => el("th", {textContent: h})))), el("tbody", {}, ...rows))), gap(),
+    line(add, el("span", {className: "quiet", textContent: "Sites: how many the cell has. A new wave starts with a small amplitude that its site allows. Fractions such as 1/3 are understood."})));
+}
+function fresh(s, element) { let n = 1; while (s.atoms.some(a => a.label === element + n)) n++; return element + n; }
+// Rows of a list in the form, each with its fields and a button that takes it away
+function listed(list, fields) {
+  return list.map((b, k) => el("div", {className: "fields entry"}, ...fields(b, k).filter(Boolean),
+    el("button", {textContent: "Remove", onclick: () => { list.splice(k, 1); alter(); showModel(); }})));
+}
+const adding = (name, list, fresh) => el("button", {textContent: name, onclick: () => { list.push({was: null, ...fresh}); alter(); showModel(); }});
+const said = text => el("span", {className: "quiet", textContent: text});
+function showGroups(m, s) {
+  const lines = b => Math.max(1, String(b).split("\n").length);
+  return box("Rigid bodies and riding atoms",
+    ...listed(s.rigid, b => [field("rigid body, atoms", b, "atoms", {size: 30}),
+      field("copies, one on each line", b, "copies", {rows: lines(b.copies), cols: 30}, "the atoms of another body of the same shape, in the same order"),
+      field("shape", b, "shape", {options: ["", "fixed", "free", ...(b.shape === m.given ? [m.given] : [])]}, "fixed: as it is now; free: refined, the same in all copies"),
+      field("U", b, "U", {options: ["", "free", "same", "tls", "libration", "one"]}, "same: turned with the body; tls: from T, L and S; libration: from one T and one L, alike in all directions; one: one isotropic U"),
+      field("occupancy", b, "occ", {options: ["", "free", "same"]}),
+      field("shared motion", b, "motion", {size: 8}, "which bodies share their U or T, L and S, such as 1 2 1 2"),
+      field("bonds that turn", b, "torsions", {size: 14}, "in a body of fixed shape: all, or pairs of atoms with commas between them, such as C1 C2, C4 C7"),
+      field("size", b, "size", {options: ["", "held", "free"]}),
+      field("local symmetry", b, "symmetry", {size: 12}, "point group of the body, such as mmm or -5m, or highest; 2 C1=C4 also says which atoms it takes to each other"),
+      field("displacement waves", b, "waves", {options: ["", "body", "free"]}, "body: of the body as a whole; free: each atom has its own")]),
+    ...listed(s.riding, b => [field("riding atoms", b, "atoms", {size: 20}), field("on", b, "on", {size: 6}),
+      field("neighbours", b, "neighbours", {size: 18}, "other atoms bonded to it; C9 3_655 is one in another asymmetric unit"),
+      field("shape", b, "shape", {options: ["", "tetrahedral", "planar", "apical", "given"]}), field("distance (Å)", b, "distance", {size: 5}),
+      field("angle", b, "angle", {size: 5}), field("U, times that atom's", b, "U", {size: 5}), field("torsion", b, "torsion", {options: ["", "held", "free"]}),
+      field("length", b, "length", {options: ["", "held", "free"]})]),
+    line(adding("Add rigid body", s.rigid, {atoms: "", copies: "", shape: "fixed", U: "", occ: "", motion: "", torsions: "", size: "", waves: "", symmetry: ""}),
+      adding("Add riding atoms", s.riding, {atoms: "", on: "", neighbours: "", shape: "", distance: "", angle: "", U: "1.2", torsion: "", length: ""}),
+      said("Atoms by label, apart by commas or spaces.")));
+}
+const RESTRAINT = {distance: ["pairs of atoms, one on each line", "Å"], angle: ["atoms, three on each line", "°"], torsion: ["atoms, four on each line", "°"],
+  planar: ["atoms of the plane"], similar_U: ["atoms, or C* for all of a kind"], rigid_bond: ["atoms, or C* for all of a kind"], isotropic_U: ["atoms, or C* for all of a kind"],
+  sum: ["parameters and factors, such as Fe.occ 1, Co.occ 1", ""]};
+function showRestraints(m, s) {
+  return box("Restraints", ...listed(s.restraints, b => {
+    const kind = field("restrain", b, "kind", {options: m.kinds}), [what, unit] = RESTRAINT[b.kind];
+    kind.querySelector("input").addEventListener("change", showModel);
+    const groups = ["distance", "angle", "torsion"].includes(b.kind);
+    return [kind, unit !== undefined && field(unit ? `to (${unit}, or equal)` : "to", b, "value", {size: 7}), field("esd", b, "esd", {size: 5, placeholder: "usual"}),
+      groups ? field(what, b, "atoms", {rows: Math.max(2, b.atoms.split("\n").length), cols: 30}) : field(what, b, "atoms", {size: 44}),
+      b.kind === "similar_U" && field("closer than (Å)", b, "within", {size: 5}),
+      b.kind === "rigid_bond" && field("shear too", b, "shear", {type: "checkbox"})];
+  }), line(adding("Add restraint", s.restraints, {kind: "distance", value: "", atoms: "", esd: "", within: "", shear: false})));
+}
+function showTwin(m) {
+  const t = m.twin;
+  return box("Twin", ...listed(t.domains, (b, k) => [field(`law of domain ${k + 2}`, b, "law", {rows: Math.max(3, b.law.split("\n").length), cols: 20}, "a matrix that acts on index rows, h k l times the matrix; empty if the data say which domain each spot is of"),
+      field("fraction", b, "fraction", {size: 7})]),
+    line(adding("Add domain", t.domains, {law: "-1 0 0\n0 -1 0\n0 0 1", fraction: "0.3"}),
+      t.domains.length ? field("spots overlap closer than (1/Å)", t, "overlap", {size: 6}, "empty: when their indices agree within 0.02") : null,
+      said("The first domain takes what the fractions leave.")));
+}
+const POWDER = {format: "auto", wavelength: "1.5406", two_theta: "", ratio: "", polarization: "", background: "6", profile: "U 0, V 0, W 0.01, X 0.05, Y 0"};
+function showPattern(m, p, k) {
+  const kind = field("pair distribution function G(r)", p, "pairs", {type: "checkbox"}, "in place of a powder pattern");
+  kind.querySelector("input").addEventListener("change", () => {
+    if (!p.pairs && !("profile" in p)) Object.assign(p, POWDER);
+    showModel(); });
+  const gone = el("button", {textContent: "Remove pattern", onclick: () => { m.patterns.splice(k, 1); alter(); showModel(); }});
+  if (p.pairs) return box("Pattern " + (p.name || k + 1), line(field("name", p, "name", {size: 10}), field("file", p, "file", {list: "files", size: 26}, "columns r, G(r) and its uncertainty"),
+    field("radiation", p, "radiation", {options: ["xray", "neutron"]}), field("range used", p, "limits", {size: 12}, "two distances in Å; empty: all"), kind), gap(),
+    line(field("Qmin (1/Å)", p, "qmin", {size: 6}, "where the measurement began; empty: at 0"), field("Qmax (1/Å)", p, "qmax", {size: 6}, "where the Fourier transform ended; empty: what the file says"), field("Qdamp (1/Å)", p, "qdamp", {size: 8}, "resolution: how G(r) fades with r"),
+      field("Qbroad (1/Å)", p, "qbroad", {size: 8}, "how its peaks widen with r"),
+      field("window", p, "window", {options: ["", "lorch", "fermi"]}, "how softly the Fourier transform ended"),
+      p.radiation === "neutron" && field("magnetic part", p, "magnetic", {options: ["", "all", "none", "only", "normalised"]},
+        "all: beside the nuclear one, as without a choice if there are moments; only: d(r); normalised: f(r), without form factors"), gone));
+  return box("Pattern " + (p.name || k + 1), line(field("name", p, "name", {size: 10}), field("file", p, "file", {list: "files", size: 26}),
+    field("format", p, "format", {options: m.readers}), field("radiation", p, "radiation", {options: ["xray", "neutron", "electron"]}),
+    p.two_theta ? field("bank at 2θ", p, "two_theta", {size: 9}) : field("wavelengths (Å)", p, "wavelength", {size: 16}, "strongest first"),
+    !p.two_theta && field("intensity ratio", p, "ratio", {size: 6}, "of every further wavelength to the first, such as 0.5"), !p.two_theta && field("polarization", p, "polarization", {size: 8}, "K in 1 + K cos² 2θ; empty: 1"),
+    field("range used", p, "limits", {size: 12}, "two numbers; empty: all"), field("background terms", p, "background", {size: 4})), gap(),
+    line(field("peak profile", p, "profile", {size: 80}, "Caglioti U V W, Lorentzian X Y, asymmetry SHL"),
+      gone, kind));
+}
+async function newModel(powder) {
+  if (!mayLeave()) return;
+  await busy("", async () => { made = await ask("model", {powder}); creating = making = true; phaseShown = 0; showModel(); });
+}
+$("newcrystal").onclick = () => newModel(false);
+$("newpowder").onclick = () => newModel(true);
+$("dropmodel").onclick = () => { creating = making = false; made = null; $("making").hidden = true; $("modelnote").textContent = ""; $("forms").replaceChildren(); getModel(); };
+$("savemodel").onclick = () => {
+  let name = project && project.name;
+  if (creating) {
+    name = prompt("Name of the new project", "new.yaml");
+    if (!name) return;
+    if (!/\.ya?ml$/.test(name)) name += ".yaml";
+  } else {
+    if ($("text").value !== project.text || touched()) return complain("There are also changes in the text or the parameters: save or discard those first.");
+    if (!commentsMayGo()) return;
+  }
+  busy("saving the model", async () => {
+    const p = await ask("build", {project: name, form: made, ...(creating ? {} : {before: project.text})});
+    creating = making = false; made = null;
+    show(p);
+  });
+};
+
+// Drawing on a canvas ----------------------------------------------------------------------
+function sheet(canvas) {
+  const w = canvas.clientWidth, h = canvas.clientHeight, s = devicePixelRatio || 1;
+  canvas.width = w * s; canvas.height = h * s;
+  const c = canvas.getContext("2d");
+  c.scale(s, s); c.font = "12px system-ui, sans-serif";
+  return [c, w, h];
+}
+for (const b of document.querySelectorAll("[data-picture]")) b.onclick = () => {
+  const from = $(b.dataset.picture), to = el("canvas", {width: from.width, height: from.height}), c = to.getContext("2d");
+  c.fillStyle = colour("paper"); c.fillRect(0, 0, to.width, to.height); c.drawImage(from, 0, 0);
+  el("a", {href: to.toDataURL(), download: (project ? project.name.replace(/.*\//, "").replace(/\.ya?ml$/, "") : "picture") + ".png"}).click();
+};
+function tip(canvas, x, y, text) {
+  const t = canvas.nextElementSibling;
+  t.hidden = !text;
+  if (!text) return;
+  t.textContent = text;
+  t.style.left = Math.max(0, Math.min(x + 14, canvas.clientWidth - t.offsetWidth - 4)) + "px";
+  t.style.top = Math.max(0, Math.min(y + 14, canvas.clientHeight - t.offsetHeight - 4)) + "px";
+}
+function ticks(a, b, n) {
+  const raw = (b - a) / n, ten = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].find(k => k * ten >= raw) * ten, out = [];
+  for (let k = Math.ceil(a / step); k * step <= b + 1e-9 * step; k++) out.push(+(k * step).toPrecision(12));
+  return out;
+}
+
+// The fit ----------------------------------------------------------------------------------
+let range = null, tall = 1, axes = null, dragged = null, picked = -1;
+function showFit() {
+  const f = project.fit;
+  picked = -1; showPicked();
+  const powder = f && f.kind === "powder", before = $("pattern").value;
+  $("pattern").hidden = !powder || f.patterns.length < 2;
+  if (powder) {
+    $("pattern").replaceChildren(...f.patterns.map((p, k) => el("option", {value: k, textContent: p.name})));
+    if (before < f.patterns.length) $("pattern").value = before || 0;
+  }
+  $("whole").hidden = $("mouses").hidden = !powder;
+  showMouse();
+  $("fitnote").textContent = !f ? (project.dynamical ? "Dynamical scattering takes a while to calculate." : "There is nothing to compare: the project has no data, or it cannot be calculated.")
+    : powder ? HOW[$("mouse").value]
+    : `calculated against observed intensity${f.shown < f.reflections ? `, the ${f.shown} that differ most` : ""}; point at one for its indices${project.dynamical ? "" : "; click it to leave it out or take it back"}`;
+}
+const HOW = {"": "drag across a range to enlarge it, wheel to enlarge the intensities; observed (points), calculated, background, difference",
+  limits: "drag across the range to use; the rest is grey", exclude: "drag across a range to leave it out; click in one to take it back",
+  points: "click for a point, drag one to move it, click one to remove it, wheel to enlarge the intensities; straight lines between them are the background, in place of a polynomial",
+  lines: "click at a peak to mark it, click a mark to remove it; then fit them with the command `lines`"};
+const pattern = () => project.fit.patterns[$("pattern").value || 0];
+const MARKS = {limits: ["limits", "Use everything"], exclude: ["exclude", "Leave nothing out"], points: ["points", "Remove all points"]};
+function showMouse() {
+  const f = project && project.fit, powder = f && f.kind === "powder", signed = powder && pattern().signed;
+  for (const o of $("mouse").options) o.disabled = signed && ["points", "lines"].includes(o.value);
+  if ($("mouse").selectedOptions[0].disabled) $("mouse").value = "";
+  const m = MARKS[$("mouse").value];
+  $("unmark").hidden = !powder || !m || !(pattern()[m[0]] || []).length;
+  if (m) $("unmark").textContent = m[1];
+  if (powder) $("fitnote").textContent = HOW[$("mouse").value];
+}
+$("mouse").onchange = () => { showMouse(); drawFit(); };
+const mark = changes => {
+  if (!mayLeave() || !commentsMayGo()) return drawFit();
+  busy("writing", async () => show(await ask("mark", {project: project.name, number: +($("pattern").value || 0), before: project.text, ...changes})));
+};
+$("unmark").onclick = () => mark({[MARKS[$("mouse").value][0]]: []});
+$("whole").onclick = () => { range = null; tall = 1; drawFit(); };
+$("curve").onwheel = e => { if (axes && axes.pattern) { e.preventDefault(); tall = Math.min(1e4, Math.max(1, tall * Math.exp(-e.deltaY / 400))); drawFit(); } };
+$("pattern").onchange = () => { range = null; tall = 1; showMouse(); drawFit(); };
+$("calculate").onclick = () => busy("calculating", async () => {
+  const f = await ask("fit", {project: project.name}); project.fit = f; showFit(); drawFit();
+  $("figures").textContent = `R1 ${(100 * f.R1).toFixed(2)} %   wR2 ${(100 * f.wR2).toFixed(2)} %   ${f.reflections} reflections`;
+});
+function drawFit() {
+  if (tab !== "fit" || !project) return;
+  const [c, w, h] = sheet($("curve")), f = project.fit;
+  axes = null;
+  if (f) (f.kind === "powder" ? drawPattern : drawScatter)(c, w, h, f);
+}
+function frame(c, w, h, x0, x1, y0, y1, xname, yname, log) {
+  const L = 74, R = 14, T = 12, B = 42, value = v => log ? 10 ** v : v;
+  const X = v => L + (v - x0) / (x1 - x0) * (w - L - R), Y = v => h - B - (v - y0) / (y1 - y0) * (h - T - B);
+  c.strokeStyle = colour("line"); c.fillStyle = colour("quiet"); c.lineWidth = 1;
+  c.textAlign = "center";
+  const text = v => log ? "1e" + v : Math.abs(v) >= 1e5 ? v.toExponential(1) : String(v);
+  const at = (a, b, n) => ticks(a, b, n).filter(v => !log || Number.isInteger(v));
+  for (const v of at(x0, x1, w / 110)) { c.beginPath(); c.moveTo(X(v), T); c.lineTo(X(v), h - B); c.stroke(); c.fillText(text(v), X(v), h - B + 16); }
+  c.textAlign = "right";
+  for (const v of at(y0, y1, h / 60)) { c.beginPath(); c.moveTo(L, Y(v)); c.lineTo(w - R, Y(v)); c.stroke(); c.fillText(text(v), L - 7, Y(v) + 4); }
+  c.textAlign = "center"; c.fillText(xname, (L + w - R) / 2, h - 7);
+  c.save(); c.translate(13, (T + h - B) / 2); c.rotate(-Math.PI / 2); c.fillText(yname, 0, 0); c.restore();
+  c.save(); c.beginPath(); c.rect(L, T, w - L - R, h - T - B); c.clip();
+  return {X, Y, L, R, T, B, x0, x1, back: x => x0 + (x - L) / (w - L - R) * (x1 - x0),
+    up: y => y0 + (h - B - y) / (h - T - B) * (y1 - y0)};
+}
+const PHASES = ["#189aa5", "#c8609a", "#a8872a", "#7f7be0", "#55a04f"];
+function drawPattern(c, w, h, f) {
+  const p = pattern(), mode = $("mouse").value, n = p.x.length, un = p.unused;
+  const all = mode === "limits" && un.x.length ? [Math.min(p.x[0], un.x[0]), Math.max(p.x[n - 1], un.x[un.x.length - 1])] : [p.x[0], p.x[n - 1]];
+  const [x0, x1] = range || all;
+  let i0 = p.x.findIndex(v => v >= x0), i1 = p.x.findIndex(v => v > x1);
+  if (i0 < 0) i0 = 0; if (i1 < 0) i1 = p.x.length;
+  // while points are set the scale hangs on the measured points alone, so that nothing jumps
+  const plain = mode === "points";
+  let low = Infinity, high = -Infinity, dl = Infinity, dh = -Infinity;
+  for (let i = i0; i < i1; i++) {
+    const o = p.observed[i], k = p.calculated[i], d = o - k;
+    low = Math.min(low, o, plain ? o : k); high = Math.max(high, o, plain ? o : k); dl = Math.min(dl, d); dh = Math.max(dh, d);
+  }
+  un.x.forEach((x, i) => { if (x >= x0 && x <= x1) { low = Math.min(low, un.y[i]); high = Math.max(high, un.y[i]); if (dl > dh) dl = dh = 0; } });
+  if (!(high > low)) return;
+  const span = (high - low) / tall, row = .05 * span, bottom = low - row * (p.phases.length + .5), shift = bottom - dh;
+  high = low + span;
+  const a = axes = frame(c, w, h, x0, x1, plain ? bottom : shift + dl - .03 * span, high + .04 * span, p.across, p.upward);
+  a.pattern = p;
+  const breaks = new Set(p.exclude.map(([, to]) => p.x.findIndex(x => x > to)));      // no line across what is left out
+  const line = (y, col, width) => { c.beginPath(); c.strokeStyle = col; c.lineWidth = width; for (let i = Math.max(0, i0 - 1); i < Math.min(n, i1 + 1); i++) c[breaks.has(i) ? "moveTo" : "lineTo"](a.X(p.x[i]), a.Y(y(i))); c.stroke(); };
+  c.fillStyle = colour("line"); c.globalAlpha = .45;
+  for (const [from, to] of p.exclude) c.fillRect(a.X(from), a.T, a.X(to) - a.X(from), h);
+  c.globalAlpha = .6; c.fillStyle = colour("quiet");
+  un.x.forEach((x, i) => { if (x >= x0 && x <= x1) c.fillRect(a.X(x) - 1, a.Y(un.y[i]) - 1, 2, 2); });
+  c.globalAlpha = 1; c.fillStyle = colour("observed");
+  for (let i = i0; i < i1; i++) c.fillRect(a.X(p.x[i]) - 1, a.Y(p.observed[i]) - 1, 2, 2);
+  if (!p.signed) line(i => p.background[i], colour("background"), 1);
+  line(i => p.calculated[i], colour("calculated"), 1.3);
+  if (!plain) line(i => p.observed[i] - p.calculated[i] + shift, colour("difference"), 1);
+  p.phases.forEach((ph, k) => {
+    c.strokeStyle = c.fillStyle = PHASES[k % PHASES.length]; c.lineWidth = 1; c.beginPath();
+    const y = a.Y(low - row * (k + .6));
+    for (const x of ph.position) if (x >= x0 && x <= x1) { c.moveTo(a.X(x), y - 5); c.lineTo(a.X(x), y + 5); }
+    c.stroke();
+    c.textAlign = "right"; c.fillText(ph.name, w - a.R - 6, a.T + 14 + 16 * k);
+  });
+  p.lines.forEach(x => {                         // a triangle at the top, and a thin line down
+    c.fillStyle = c.strokeStyle = colour("accent"); c.lineWidth = 1; c.globalAlpha = .5; c.beginPath(); c.moveTo(a.X(x), a.T); c.lineTo(a.X(x), a.Y(low)); c.stroke();
+    c.globalAlpha = 1; c.beginPath(); c.moveTo(a.X(x) - 5, a.T); c.lineTo(a.X(x) + 5, a.T); c.lineTo(a.X(x), a.T + 9); c.fill();
+  });
+  if (mode === "points") for (const [k, at] of p.points.entries()) {
+    const [x, y] = moved && moved[0] === k ? moved[1] : at;
+    c.fillStyle = colour("paper"); c.strokeStyle = colour("background"); c.lineWidth = 2; c.beginPath(); c.rect(a.X(x) - 4, a.Y(y) - 4, 8, 8); c.fill(); c.stroke();
+  }
+  if (dragged && mode !== "points" && mode !== "lines") { c.fillStyle = colour("accent"); c.globalAlpha = .18; c.fillRect(dragged[0], a.T, dragged[1] - dragged[0], h); }
+  c.restore();
+}
+function drawScatter(c, w, h, f) {
+  const both = [...f.observed, ...f.calculated].filter(v => v > 0);
+  if (!both.length) return;
+  const top = both.reduce((a, b) => Math.max(a, b)), least = both.reduce((a, b) => Math.min(a, b));
+  const y1 = Math.log10(top) + .1, y0 = Math.max(Math.log10(least) - .1, y1 - 7);
+  const a = axes = frame(c, w, h, y0, y1, y0, y1, "observed intensity", "calculated intensity", true);
+  c.strokeStyle = colour("quiet"); c.beginPath(); c.moveTo(a.X(y0), a.Y(y0)); c.lineTo(a.X(y1), a.Y(y1)); c.stroke();
+  a.points = f.observed.map((o, i) => [a.X(o > 0 ? Math.log10(o) : y0), a.Y(f.calculated[i] > 0 ? Math.log10(f.calculated[i]) : y0)]);
+  c.globalAlpha = .65;
+  a.points.forEach(([x, y], i) => {
+    c.fillStyle = c.strokeStyle = f.order[i] ? colour("calculated") : colour("difference"); c.beginPath(); c.arc(x, y, f.omitted[i] ? 4 : 2.4, 0, 7);
+    if (f.omitted[i]) c.stroke(); else c.fill();
+  });
+  c.globalAlpha = 1;
+  if (picked >= 0) { c.strokeStyle = colour("accent"); c.lineWidth = 2; c.beginPath(); c.arc(...a.points[picked], 8, 0, 7); c.stroke(); }
+  c.restore();
+}
+let moved = null;                               // which background point, and where it is dragged to
+const close = (e, x, y) => Math.abs(axes.X(x) - e.offsetX) < 8 && (y === undefined || Math.abs(axes.Y(y) - e.offsetY) < 8);
+$("curve").onpointerdown = e => {
+  if (!axes || !axes.pattern || e.button) return;
+  dragged = [e.offsetX, e.offsetX]; $("curve").setPointerCapture(e.pointerId);
+  const k = $("mouse").value === "points" ? axes.pattern.points.findIndex(([x, y]) => close(e, x, y)) : -1;
+  moved = k < 0 ? null : [k, axes.pattern.points[k]];
+};
+$("curve").onpointermove = e => {
+  if (!axes) return;
+  if (dragged) {
+    dragged[1] = e.offsetX; tip($("curve"));
+    if (moved) moved = [moved[0], [axes.back(e.offsetX), axes.up(e.offsetY)], true];
+    return drawFit();
+  }
+  if (axes.pattern) {
+    const p = axes.pattern, x = axes.back(e.offsetX);
+    let i = 0, j = p.x.length - 1;
+    while (j - i > 1) { const m = (i + j) >> 1; if (p.x[m] < x) i = m; else j = m; }
+    return tip($("curve"), e.offsetX, e.offsetY, `${p.x[i]}\nobserved ${p.observed[i]}\ncalculated ${p.calculated[i]}`);
+  }
+  const f = project.fit, k = nearest(e);
+  tip($("curve"), e.offsetX, e.offsetY, k < 0 ? "" : `${f.hkl[k].join(" ")}${project.dynamical ? `  frame ${f.batch[k]}` : ""}${f.sets ? `  ${f.sets[k]}` : ""}${f.omitted[k] ? "  left out" : ""}\nobserved ${f.observed[k]} (${f.sigma[k]})\ncalculated ${f.calculated[k]}`);
+};
+function nearest(e) {
+  let best = 100, k = -1;
+  axes.points.forEach(([x, y], i) => { const d = (x - e.offsetX) ** 2 + (y - e.offsetY) ** 2; if (d < best) { best = d; k = i; } });
+  return k;
+}
+function showPicked() {
+  const f = project.fit;
+  $("omit").hidden = picked < 0;
+  if (picked >= 0) $("omit").textContent = `${f.omitted[picked] ? "Take back" : "Leave out"} ${f.hkl[picked].join(" ")}${f.sets ? ` of ${f.sets[picked]}` : ""}`;
+}
+$("curve").onclick = e => {
+  if (!axes || axes.pattern || project.dynamical) return;
+  picked = nearest(e); showPicked(); drawFit();
+};
+$("omit").onclick = () => {
+  const f = project.fit, k = picked;
+  if (k >= 0 && mayLeave()) busy("calculating", async () => show(await ask("omit", {project: project.name, hkl: f.hkl[k], back: f.omitted[k], name: f.sets && f.sets[k], before: project.text})));
+};
+$("curve").onpointerup = e => {
+  if (!dragged) return;
+  const [a, b] = dragged.map(axes.back).sort((x, y) => x - y), far = Math.abs(dragged[1] - dragged[0]) > 6;
+  const p = axes.pattern, mode = $("mouse").value, here = axes.back(e.offsetX), was = moved;
+  dragged = null;
+  if (mode === "points") {
+    let points = [...p.points];
+    if (was && was[2] && (far || Math.abs(axes.Y(p.points[was[0]][1]) - e.offsetY) > 6)) points[was[0]] = was[1];
+    else if (was) points.splice(was[0], 1);
+    else if (!far) points.push([here, axes.up(e.offsetY)]);
+    else return drawFit();
+    p.points = points; moved = null; drawFit();  // at once, before it is calculated
+    return mark({points});
+  }
+  if (mode === "lines") {
+    const old = p.lines.find(x => close(e, x));
+    return far ? drawFit() : mark(old === undefined ? {add: here} : {drop: old});
+  }
+  if (mode === "exclude" && !far) {
+    const rest = p.exclude.filter(([x, y]) => here < x || here > y);
+    return rest.length < p.exclude.length ? mark({exclude: rest}) : drawFit();
+  }
+  if (far && mode === "limits") { range = null; return mark({limits: [a, b]}); }
+  if (far && mode === "exclude") return mark({exclude: [...p.exclude, [a, b]]});
+  if (far) range = [a, b];
+  drawFit();
+};
+$("curve").onpointerleave = () => tip($("curve"));
+
+// Many patterns ----------------------------------------------------------------------------
+let many = null, together = null, span = null, stacked = null, pulled = null, wanted = 0;
+const listMany = () => busy("looking for patterns", async () => {
+  many = {...await ask("measured"), on: new Set()};
+  if (project && many.projects.includes(project.name)) many.on.add(project.name);
+  showNames(); getMany();
+});
+function showNames() {
+  const only = $("manyfilter").value.trim().toLowerCase(), some = names => names.filter(n => n.toLowerCase().includes(only)).map(n => {
+    const on = el("input", {type: "checkbox", checked: many.on.has(n)});
+    on.onchange = () => { many.on[on.checked ? "add" : "delete"](n); getMany(); };
+    return el("label", {title: n}, on, " " + n);
+  });
+  const group = (title, names) => names.length ? [el("div", {className: "quiet", style: "margin:6px 0 2px", textContent: title}), ...names] : [];
+  $("manynames").replaceChildren(...group("Projects", some(many.projects)), ...group("Files", some(many.files)));
+}
+function getMany() {
+  const names = [...many.projects, ...many.files].filter(n => many.on.has(n)), mine = ++wanted;
+  if (!names.length) { together = null; $("manynote").textContent = "choose projects or files on the left"; return drawMany(); }
+  busy("reading", async () => {
+    const got = await ask("together", {names, what: $("manywhat").value, axis: $("manyaxis").value, wavelength: Number($("wavelength").value) || null, limits: span});
+    if (mine !== wanted) return;                 // something else was chosen in the meantime
+    together = got;
+    $("manynote").textContent = `${got.names.length} pattern${got.names.length > 1 ? "s" : ""}${got.left_out ? `, ${got.left_out} left out` : ""}; drag across a range to enlarge it`;
+    drawMany();
+  });
+}
+const shownRows = () => together.rows.map(row => {
+  const known = row.filter(v => v !== null), low = known.reduce((a, b) => Math.min(a, b), Infinity), high = known.reduce((a, b) => Math.max(a, b), -Infinity);
+  const by = $("manysame").checked && high > low ? 100 / (high - low) : 1, from = $("manysame").checked ? low : 0;
+  return row.map(v => v === null ? null : (v = (v - from) * by, $("manyroot").checked ? Math.sign(v) * Math.sqrt(Math.abs(v)) : v));
+});
+const HEAT = [[13, 12, 40], [74, 20, 110], [160, 42, 100], [225, 85, 50], [250, 170, 40], [252, 250, 180]];
+const heat = v => { v = Math.max(0, Math.min(.9999, v)) * (HEAT.length - 1); const k = Math.floor(v), f = v - k; return HEAT[k].map((a, i) => a + f * (HEAT[k + 1][i] - a)); };
+const signed = v => { const [r, g, b] = v > 0 ? [196, 65, 26] : [37, 99, 168], k = Math.min(1, Math.abs(v)); return [255 + k * (r - 255), 255 + k * (g - 255), 255 + k * (b - 255)]; };
+function drawMany() {
+  if (tab !== "many") return;
+  const [c, w, h] = sheet($("stack"));
+  stacked = null;
+  $("manyshift").hidden = $("manystyle").value === "map"; $("manywave").hidden = $("manyaxis").value === "own";
+  if (!together) return;
+  const rows = shownRows(), x = together.x, n = rows.length, up = ($("manyroot").checked ? "√" : "") + $("manywhat").value + ($("manysame").checked ? ", scaled" : "");
+  let low = Infinity, high = -Infinity;
+  for (const row of rows) for (const v of row) if (v !== null) { low = Math.min(low, v); high = Math.max(high, v); }
+  if (!(high > low)) return;
+  if ($("manystyle").value === "map") {
+    const a = stacked = frame(c, w, h, x[0], x[x.length - 1], .5, n + .5, together.across, "pattern"), both = $("manywhat").value === "difference", top = Math.max(-low, high);
+    const pixels = el("canvas", {width: x.length, height: n}), p = pixels.getContext("2d"), image = p.createImageData(x.length, n);
+    rows.forEach((row, i) => row.forEach((v, j) => {
+      if (v === null) return;
+      const [r, g, b] = both ? signed(v / top) : heat((v - low) / (high - low));
+      image.data.set([r, g, b, 255], 4 * ((n - 1 - i) * x.length + j));
+    }));
+    p.putImageData(image, 0, 0); c.imageSmoothingEnabled = false;
+    const half = (a.X(x[1]) - a.X(x[0])) / 2;
+    c.drawImage(pixels, a.X(x[0]) - half, a.Y(n + .5), a.X(x[x.length - 1]) - a.X(x[0]) + 2 * half, a.Y(.5) - a.Y(n + .5));
+    const every = Math.ceil(14 / (a.Y(1) - a.Y(2)));
+    c.textAlign = "right"; c.fillStyle = "#fff"; c.shadowColor = "#000"; c.shadowBlur = both ? 4 : 3;
+    for (let i = 0; i < n; i += every) c.fillText(together.names[i], w - a.R - 6, a.Y(i + 1) + 4);
+    c.shadowBlur = 0;
+  } else {
+    const apart = $("shift").value * (high - low), least = rows.map((row, i) => row.reduce((m, v) => v === null ? m : Math.min(m, v + i * apart), Infinity)).reduce((p, q) => Math.min(p, q));
+    const most = rows.map((row, i) => row.reduce((m, v) => v === null ? m : Math.max(m, v + i * apart), -Infinity)).reduce((p, q) => Math.max(p, q));
+    const a = stacked = frame(c, w, h, x[0], x[x.length - 1], least - .03 * (most - least), most + .05 * (most - least), together.across, up);
+    a.apart = apart;
+    const every = Math.max(1, Math.ceil(14 / Math.max(1e-9, Math.abs(a.Y(apart) - a.Y(0)))));
+    for (let i = n - 1; i >= 0; i--) {          // the first ones in front
+      c.strokeStyle = n === 1 ? colour("observed") : `hsl(${230 - 220 * i / (n - 1)} 65% ${matchMedia("(prefers-color-scheme: dark)").matches ? 65 : 42}%)`;
+      c.lineWidth = 1.1; c.beginPath(); let pen = false;
+      rows[i].forEach((v, j) => { if (v === null) pen = false; else { c[pen ? "lineTo" : "moveTo"](a.X(x[j]), a.Y(v + i * apart)); pen = true; } });
+      c.stroke();
+    }
+    c.textAlign = "right";
+    for (let i = 0; i < n; i += every) {
+      const last = rows[i].findLast(v => v !== null);
+      if (last === undefined) continue;
+      const name = together.names[i], y = apart ? a.Y(last + i * apart) - 4 : a.T + 14 + 15 * i;
+      c.fillStyle = colour("paper"); c.globalAlpha = .7; c.fillRect(w - a.R - 8 - c.measureText(name).width, y - 11, c.measureText(name).width + 4, 14); c.globalAlpha = 1;
+      c.fillStyle = n === 1 ? colour("observed") : `hsl(${230 - 220 * i / (n - 1)} 65% ${matchMedia("(prefers-color-scheme: dark)").matches ? 65 : 42}%)`;
+      c.fillText(name, w - a.R - 6, y);
+    }
+  }
+  if (pulled) { c.fillStyle = colour("accent"); c.globalAlpha = .18; c.fillRect(pulled[0], stacked.T, pulled[1] - pulled[0], h); }
+  c.restore();
+}
+$("stack").onpointerdown = e => { if (stacked && !e.button) { pulled = [e.offsetX, e.offsetX]; $("stack").setPointerCapture(e.pointerId); } };
+$("stack").onpointermove = e => {
+  if (!stacked) return;
+  if (pulled) { pulled[1] = e.offsetX; tip($("stack")); return drawMany(); }
+  const at = stacked.back(e.offsetX), x = together.x, j = Math.round((at - x[0]) / (x[x.length - 1] - x[0]) * (x.length - 1));
+  if (j < 0 || j >= x.length) return tip($("stack"));
+  let i = Math.round(stacked.up(e.offsetY)) - 1;
+  if ($("manystyle").value !== "map") {
+    let best = Infinity; i = -1;
+    shownRows().forEach((row, k) => { const d = row[j] === null ? Infinity : Math.abs(stacked.Y(row[j] + k * stacked.apart) - e.offsetY); if (d < best) { best = d; i = k; } });
+    if (best > 25) i = -1;
+  }
+  tip($("stack"), e.offsetX, e.offsetY, together.rows[i] ? `${together.names[i]}\n${x[j]}\n${together.rows[i][j] ?? "nothing measured"}` : String(x[j]));
+};
+$("stack").onpointerup = () => {
+  if (!pulled) return;
+  const [a, b] = pulled.map(stacked.back).sort((x, y) => x - y), far = Math.abs(pulled[1] - pulled[0]) > 6;
+  pulled = null;
+  if (far) { span = [a, b]; getMany(); } else drawMany();
+};
+$("stack").onpointerleave = () => tip($("stack"));
+$("manystyle").onchange = $("shift").oninput = $("manysame").onchange = $("manyroot").onchange = drawMany;
+$("manywhat").onchange = getMany;
+$("manyaxis").onchange = () => { span = null; $("manywave").hidden = $("manyaxis").value === "own"; getMany(); };
+$("wavelength").onchange = () => { span = null; getMany(); };
+$("manywhole").onclick = () => { span = null; getMany(); };
+$("manyfilter").oninput = showNames;
+const choose = on => { const only = $("manyfilter").value.trim().toLowerCase(); for (const n of [...many.projects, ...many.files]) if (n.toLowerCase().includes(only)) many.on[on ? "add" : "delete"](n); showNames(); getMany(); };
+$("manyall").onclick = () => choose(true);
+$("manynone").onclick = () => choose(false);
+
+// Images of a detector ---------------------------------------------------------------------
+let plates = null, plate = null, circles = [], view = null, extra = [], beam = null, onRing = [], corners = [], pull = null, on = null, seenImage = 0;
+const listImages = () => busy("looking for images", async () => {
+  plates = await ask("images");
+  $("imagefile").replaceChildren(...plates.images.map(n => el("option", {textContent: n, value: n})));
+  listDetectors();
+  $("sample").replaceChildren(...["", ...plates.samples, "*"].map(n => el("option", {value: n, textContent: n === "*" ? "another cell" : n || "none"})));
+  if (plates.images.length) getImage(); else { $("imagenote").textContent = "there are no images of area detectors in this folder"; drawImage(); }
+});
+function listDetectors(choose) {
+  const now = choose || $("detector").value;
+  $("detector").replaceChildren(el("option", {value: "", textContent: "not known yet"}), ...plates.detectors.map(n => el("option", {value: n, textContent: n})));
+  if (plates.detectors.includes(now)) $("detector").value = now;
+}
+const written = v => (v = v.trim(), v === "" ? null : Number(v));
+function setting() {                            // what tells the image and the detector
+  const pixel = $("imagepixel").value.trim();
+  return {name: $("imagefile").value, detector: $("detector").value || null, turned: $("turned").value || null,
+    pixel: pixel ? pixel.split(/[\s,]+/).map(Number) : null, wavelength: written($("imagewave").value), distance: written($("imagedistance").value), centre: beam};
+}
+function getImage() {
+  const mine = ++seenImage;
+  $("unknown").hidden = $("detector").value !== "";
+  return busy("reading the image", async () => {
+    const got = await ask("image", {...setting(), box: view, masks: extra});
+    if (mine !== seenImage) return;
+    plate = got;
+    const raw = atob(got.picture.codes), codes = plate.codes = new Uint16Array(raw.length / 2);
+    for (let i = 0; i < codes.length; i++) codes[i] = raw.charCodeAt(2 * i) | raw.charCodeAt(2 * i + 1) << 8;
+    plate.order = codes.filter(v => v < 32768).sort();
+    for (const [id, name] of [["imagewave", "wavelength"], ["imagedistance", "distance"]]) $(id).placeholder = got.known[name] ? String(+got.known[name].toPrecision(7)) : "";
+    $("imagepixel").placeholder = got.pixel.map(v => +v.toPrecision(6)).join(" ");
+    $("integrate").disabled = !$("detector").value;
+    for (const o of $("imagemouse").options) o.disabled = ["ring", "arc", "sector"].includes(o.value) && !got.detector.distance;
+    showMasks(); say(); drawImage(); getRings();
+  });
+}
+function getRings() {
+  const sample = $("sample").value, mine = seenImage;
+  $("othercell").hidden = sample !== "*";
+  const cell = $("ringcell").value.trim().split(/[\s,]+/).filter(Boolean).map(Number);
+  if (!plate || !sample || sample === "*" && !cell.length || !plate.detector.distance || !plate.detector.wavelength) { circles = []; return drawImage(); }
+  busy("", async () => {
+    const got = await ask("rings", {...setting(), sample: sample === "*" ? "" : sample, cell, group: $("ringgroup").value.trim() || null, shortest: Number($("shortest").value)});
+    if (mine === seenImage) { circles = got.rings; drawImage(); }
+  });
+}
+const POINTING = {"": "drag over a part to enlarge it, wheel to go nearer or back", spot: "drag from the middle of the circle to its edge", box: "drag from corner to corner",
+  polygon: "click the corners; click the first one again to close it, Escape to give up", ring: "drag across the ring", arc: "drag from one end and edge of the part to the other", sector: "drag from one side to the other, the short way round",
+  centre: "click where the beam meets the detector", points: "click five points or more on any one ring; click a point again to remove it"};
+function say() {
+  if (!plate) return;
+  const d = plate.detector, mode = $("imagemouse").value;
+  $("imagenote").textContent = $("sample").value && !mode && !(d.distance && d.wavelength) ? "the rings need the wavelength and the distance, or a detector" : POINTING[mode];
+  $("geometry").textContent = `${d.wavelength ? `wavelength ${+d.wavelength.toFixed(6)} Å\n` : ""}${d.distance ? `distance ${+d.distance.toFixed(3)} mm\n` : ""}beam at ${d.x.toFixed(2)} ${d.y.toFixed(2)} mm${$("detector").value || beam ? "" : " (not measured)"}${d.tilt ? `\ntilt ${d.tilt.toFixed(3)}°` : ""}\n${(100 * plate.part).toFixed(1)} % of the pixels are used`;
+  $("given").textContent = onRing.length ? `${onRing.length} point${onRing.length > 1 ? "s" : ""} on a ring` : "";
+}
+const maskText = m => { const [[kind, v]] = Object.entries(m); return `${kind} ${kind === "image" ? v : [v].flat(2).map(n => +n.toPrecision(6)).join(" ")}`; };
+function showMasks() {
+  const row = (m, away) => el("div", {className: "bar"}, el("span", {textContent: maskText(m), title: maskText(m)}),
+    ...(away ? [el("button", {textContent: "✕", ariaLabel: "Use again: " + maskText(m), title: "use these pixels again", onclick: away})] : []));
+  $("masks").replaceChildren(
+    ...plate.masks.map((m, k) => row(m, plate.writable && (() => putMasks(plate.masks.filter((_, i) => i !== k))))),
+    ...extra.map((m, k) => row(m, () => { extra.splice(k, 1); getImage(); })),
+    ...(extra.length ? [el("div", {className: "quiet", textContent: "kept on this page until there is a file of the detector to write them to"})] : []));
+}
+const putMasks = masks => busy("writing", async () => { await ask("mask", {detector: $("detector").value, masks, before: plate.masks}); await getImage(); });
+async function leaveOut(m) {
+  if (plate.writable) return putMasks([...plate.masks, m]);
+  const before = plate;
+  extra.push(m);
+  await getImage();
+  if (plate === before) extra = extra.filter(o => o !== m);       // it was refused
+}
+$("addmask").onclick = () => {
+  const [kind, ...v] = $("newmask").value.trim().split(/[\s,]+/), n = v.map(Number);
+  if (!plate || !kind) return;
+  if (!v.length || kind !== "image" && n.some(x => !Number.isFinite(x))) return complain("Write a kind of mask and its numbers, such as `above 60000` or `spot 210 180 6`.");
+  $("newmask").value = "";
+  leaveOut({[kind]: kind === "image" ? v.join(" ") : kind === "polygon" ? n.reduce((a, x, i) => (i % 2 ? a[a.length - 1].push(x) : a.push([x]), a), []) : n.length === 1 ? n[0] : n});
+};
+$("newmask").onkeydown = e => { if (e.key === "Enter") $("addmask").click(); };
+function toAngles(x, y) {                        // as Detector.angles of area.py
+  const d = plate.detector, R = d.axes; x -= d.x; y -= d.y;
+  if (d.curve) { const k = 1 - d.curve * 1e-4 * Math.hypot(x, y); x *= k; y *= k; }
+  const P = [0, 1, 2].map(i => x * R[i][0] + y * R[i][1] + (i === 2 ? d.distance : 0)), normal = R.map(r => r[2]);
+  let n = unit(P);
+  for (let k = 0; k < (d.depth ? 2 : 0); k++) { const s = dot(n, normal); n = unit(P.map((v, i) => v - d.depth * (n[i] - s * normal[i]))); }
+  return [Math.atan2(Math.hypot(n[0], n[1]), n[2]) * 180 / Math.PI, (Math.atan2(n[1], n[0]) * 180 / Math.PI + 360) % 360];
+}
+function place(e) { return [on.x0 + (e.offsetX - on.L) / on.s, on.y0 + (on.B - e.offsetY) / on.s]; }
+function drawImage() {
+  if (tab !== "images") return;
+  const [c, w, h] = sheet($("detectorimage"));
+  on = null;
+  if (!plate) return;
+  const [x0, y0, x1, y1] = plate.picture.box, s = Math.min(w / (x1 - x0), h / (y1 - y0)), L = (w - s * (x1 - x0)) / 2, B = h - (h - s * (y1 - y0)) / 2;
+  on = {x0, y0, x1, y1, s, L, B};
+  const X = x => L + (x - x0) * s, Y = y => B - (y - y0) * s, [n, m] = plate.picture.size, o = plate.order;
+  // black where the brightest few are, on a scale of the square root, which the codes are on already
+  const low = o.length ? o[Math.floor(.02 * (o.length - 1))] : 0, share = 10 ** (-1 - 4 * (1 - $("bright").value)), high = Math.max(low + 1, o.length ? o[Math.floor((1 - share) * (o.length - 1))] : 1);
+  const pixels = el("canvas", {width: n, height: m}), p = pixels.getContext("2d"), image = p.createImageData(n, m);
+  for (let i = 0; i < m; i++) for (let j = 0; j < n; j++) {
+    const v = plate.codes[i * n + j], g = 255 * (1 - Math.max(0, Math.min(1, ((v & 32767) - low) / (high - low)))), k = 4 * ((m - 1 - i) * n + j), out = v > 32767;
+    image.data[k] = out ? 150 + .4 * g : g; image.data[k + 1] = image.data[k + 2] = out ? .55 * g : g; image.data[k + 3] = 255;
+  }
+  p.putImageData(image, 0, 0); c.imageSmoothingEnabled = plate.picture.pixels > 1;
+  c.drawImage(pixels, L, Y(y1), s * (x1 - x0), s * (y1 - y0));
+  c.save(); c.beginPath(); c.rect(L, Y(y1), s * (x1 - x0), s * (y1 - y0)); c.clip();
+  c.strokeStyle = "#d3341f"; c.lineWidth = .8;
+  for (const r of circles) {
+    c.beginPath(); let pen = false;
+    r.x.forEach((x, i) => { if (x === null) pen = false; else { c[pen ? "lineTo" : "moveTo"](X(x), Y(r.y[i])); pen = true; } });
+    c.stroke();
+  }
+  const d = plate.detector, bx = X(d.x), by = Y(d.y);
+  c.strokeStyle = "#1769c4"; c.lineWidth = 1.6; c.beginPath(); c.moveTo(bx - 9, by); c.lineTo(bx + 9, by); c.moveTo(bx, by - 9); c.lineTo(bx, by + 9); c.stroke();
+  for (const [x, y] of onRing) { c.beginPath(); c.arc(X(x), Y(y), 5, 0, 7); c.stroke(); }
+  c.strokeStyle = "#e07b00"; c.fillStyle = "#e07b0044";
+  const mode = $("imagemouse").value;
+  if (corners.length) {
+    c.beginPath(); [...corners, ...(corners.hover ? [corners.hover] : [])].forEach(([x, y], k) => c[k ? "lineTo" : "moveTo"](X(x), Y(y)));
+    c.fill(); c.stroke(); c.strokeRect(X(corners[0][0]) - 4, Y(corners[0][1]) - 4, 8, 8);
+  }
+  if (pull) {
+    const [a, b] = pull, r = [a, b].map(q => Math.hypot(q[0] - d.x, q[1] - d.y) * s), turn = [a, b].map(q => Math.atan2(q[1] - d.y, q[0] - d.x)), far = w + h + Math.hypot(bx, by);
+    c.beginPath();
+    if (mode === "spot") c.arc(X(a[0]), Y(a[1]), Math.hypot(b[0] - a[0], b[1] - a[1]) * s, 0, 7);
+    else if (mode === "sector") for (const t of turn) { c.moveTo(bx, by); c.lineTo(bx + far * Math.cos(t), by - far * Math.sin(t)); }
+    else if (mode === "ring") for (const q of r) { c.moveTo(bx + q, by); c.arc(bx, by, q, 0, 7); }
+    else if (mode === "arc") { const [from, to] = shortWay(...turn); c.arc(bx, by, r[0], -from, -to, true); c.arc(bx, by, r[1], -to, -from); c.closePath(); }
+    else c.rect(X(a[0]), Y(a[1]), (b[0] - a[0]) * s, (a[1] - b[1]) * s);
+    if (mode !== "ring" && mode !== "sector") c.fill();
+    c.stroke();
+  }
+  c.restore();
+}
+function shortWay(a, b, turn = 2 * Math.PI) {    // two azimuths, in the order of the short way from one to the other
+  const by = ((b - a) % turn + turn) % turn;
+  return by <= turn / 2 ? [a, a + by] : [b, b + turn - by];
+}
+const six = v => +v.toPrecision(6), corner = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+const area = $("detectorimage"), nearBy = (e, [x, y]) => Math.hypot(on.L + (x - on.x0) * on.s - e.offsetX, on.B - (y - on.y0) * on.s - e.offsetY) < 8;
+area.onpointerdown = e => {
+  if (!on || e.button || ["polygon", "centre", "points"].includes($("imagemouse").value)) return;
+  pull = [place(e), place(e)]; area.setPointerCapture(e.pointerId);
+};
+area.onpointermove = e => {
+  if (!on) return;
+  const [x, y] = place(e);
+  if (pull) { pull[1] = [x, y]; tip(area); return drawImage(); }
+  if (corners.length) { corners.hover = [x, y]; drawImage(); }
+  if (x < on.x0 || x > on.x1 || y < on.y0 || y > on.y1) return tip(area);
+  const [n, m] = plate.picture.size, v = plate.codes[Math.min(m - 1, Math.floor((y - on.y0) / (on.y1 - on.y0) * m)) * n + Math.min(n - 1, Math.floor((x - on.x0) / (on.x1 - on.x0) * n))];
+  let text = `${x.toFixed(2)} ${y.toFixed(2)} mm\n${+(plate.picture.least + plate.picture.step * (v & 32767) ** 2).toPrecision(4)}${v > 32767 ? ", left out" : ""}`;
+  if (plate.detector.distance) {
+    const [t, a] = toAngles(x, y), wave = plate.detector.wavelength;
+    text += `\n2θ ${t.toFixed(3)}°, azimuth ${a.toFixed(1)}°` + (wave && t > .01 ? `\nd ${(wave / 2 / Math.sin(t * Math.PI / 360)).toFixed(4)} Å` : "");
+  }
+  tip(area, e.offsetX, e.offsetY, text);
+};
+area.onpointerleave = () => tip(area);
+area.onpointercancel = () => { pull = null; drawImage(); };
+area.onpointerup = () => {
+  if (!pull) return;
+  const [a, b] = pull, mode = $("imagemouse").value, far = Math.hypot(b[0] - a[0], b[1] - a[1]) * on.s > 3;
+  pull = null;
+  if (!far) return drawImage();
+  if (!mode) { view = corner(a, b); return getImage(); }
+  if (mode === "spot") return leaveOut({spot: [...a, Math.hypot(b[0] - a[0], b[1] - a[1])].map(six)});
+  if (mode === "box") return leaveOut({box: corner(a, b).map(six)});
+  const [[t1, a1], [t2, a2]] = [toAngles(...a), toAngles(...b)], [from, to] = shortWay(a1, a2, 360).map(v => six(v % 360)), ring = [six((t1 + t2) / 2), six(Math.abs(t2 - t1))];
+  leaveOut(mode === "ring" ? {ring} : mode === "arc" ? {arc: [...ring, from, to]} : {sector: [from, to]});
+};
+area.onclick = e => {
+  if (!on) return;
+  const mode = $("imagemouse").value, at = place(e).map(six);
+  if (mode === "centre") {
+    if ($("detector").value) return complain("The file of the detector says where the beam is. Choose “not known yet” to set it here.");
+    beam = at; return getImage();
+  }
+  if (mode === "points") { const k = onRing.findIndex(q => nearBy(e, q)); if (k < 0) onRing.push(at); else onRing.splice(k, 1); say(); return drawImage(); }
+  if (mode !== "polygon") return;
+  if (corners.length > 2 && nearBy(e, corners[0])) { const all = [...corners]; corners = []; return leaveOut({polygon: all}); }
+  corners.push(at); drawImage();
+};
+area.onwheel = e => {
+  if (!on) return;
+  e.preventDefault();
+  const [x, y] = place(e), k = Math.exp(Math.max(-1, Math.min(1, e.deltaY / 200))), [w, h] = plate.whole, box = view || [0, 0, w, h];
+  const next = [Math.max(0, x + (box[0] - x) * k), Math.max(0, y + (box[1] - y) * k), Math.min(w, x + (box[2] - x) * k), Math.min(h, y + (box[3] - y) * k)], wide = next[2] - next[0], high = next[3] - next[1];
+  if (wide < 8 * plate.pixel[0] || high < 8 * plate.pixel[1]) return;
+  view = wide > .98 * w && high > .98 * h ? null : next;
+  clearTimeout(area.soon); area.soon = setTimeout(getImage, 120);
+};
+addEventListener("keydown", e => { if (e.key === "Escape" && corners.length) { corners = []; drawImage(); } });
+$("imagemouse").onchange = () => { corners = []; say(); drawImage(); };
+$("imagewhole").onclick = () => { view = null; getImage(); };
+$("bright").oninput = drawImage;
+$("imagefile").onchange = () => { onRing = []; corners = []; getImage(); };
+$("detector").onchange = () => { beam = null; getImage(); };
+$("turned").onchange = $("imagepixel").onchange = () => { view = null; beam = null; onRing = []; corners = []; getImage(); };
+$("imagewave").onchange = $("imagedistance").onchange = getImage;
+$("sample").onchange = () => { say(); getRings(); };
+$("shortest").onchange = $("ringcell").onchange = $("ringgroup").onchange = getRings;
+function command(name, values) {                 // a form of the Commands, filled in as far as it is known here
+  showTab("run"); $("command").value = name; fillForm();
+  for (const [k, v] of Object.entries(values)) { const i = $("form").elements.namedItem(k); if (i && v) i.value = v; }
+}
+const quoted = s => /^[\w.\/+-]+$/.test(s) ? s : "'" + s.replaceAll("'", "'\"'\"'") + "'";
+const common = () => ({images: quoted($("imagefile").value), pixel: $("imagepixel").value.trim(), turned: $("turned").value, mask: extra.map(maskText).join("\n")});
+$("calibrate").onclick = () => {
+  if (!plate) return;
+  if (onRing.length && onRing.length < 5) return complain("A ring needs five points or more; or remove them.");
+  const sample = $("sample").value, known = $("detector").value !== "", other = sample === "*";
+  command("image-calibrate", {...common(), sample: other ? "" : sample, cell: other ? $("ringcell").value.trim().replaceAll(",", " ") : "", group: other ? $("ringgroup").value.trim() : "", shortest: $("shortest").value, start: $("detector").value,
+    wavelength: known ? "" : $("imagewave").value.trim(), distance: known ? "" : $("imagedistance").value.trim(), centre: beam ? beam.join(" ") : "", ring: onRing.flat().join(" ")});
+};
+$("integrate").onclick = () => { if (plate && $("detector").value) command("image-integrate", {...common(), detector: $("detector").value}); };
+
+// The structure ----------------------------------------------------------------------------
+let playing = null;                             // the drawings of one period, and their clock
+let drawing = null, turn = [1, 0, 0, 0, 1, 0, 0, 0, 1], zoom = 1, chosen = [], seen = [], asked = 0;
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const minus = (a, b) => a.map((v, k) => v - b[k]);
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = a => a.map(v => v / Math.hypot(...a));
+const times = (m, v) => [0, 3, 6].map(k => m[k] * v[0] + m[k + 1] * v[1] + m[k + 2] * v[2]);
+
+function getScene() {
+  if (!project || !project.structures.length) { drawing = null; $("legend").textContent = "This project has no atoms."; return drawScene(); }
+  stopPlaying();
+  const number = ++asked, first = !drawing;
+  busy("placing the atoms", async () => {
+    const cells = $("cells").value.trim().split(/[\s,x]+/).map(Number);
+    if (cells.length !== 3 || cells.some(v => !(v >= 1))) throw new Error("Cells are three whole numbers, such as 2 2 1.");
+    const d = await ask("scene", {project: project.name, structure: $("which").value, t: +$("t").value, cells, complete: $("complete").checked});
+    if (number !== asked) return;               // a later request is on its way
+    drawing = d; chosen = [];
+    $("phase").hidden = !d.modulated; $("solids").hidden = !d.polyhedra.length;
+    const kinds = Object.entries(Object.fromEntries(d.sites.map(s => [s.element, s.colour])));
+    $("legend").replaceChildren(...kinds.map(([k, shade]) => { const s = el("span", {}, el("span", {className: "swatch"}), k); s.firstChild.style.background = shade; return s; }));
+    if (first) along(2); else drawScene();
+  });
+}
+function stopPlaying() { if (playing) clearInterval(playing); playing = null; $("play").textContent = "Play"; }
+$("play").onclick = () => {
+  if (playing) return stopPlaying();
+  busy("placing the atoms at 50 phases", async () => {
+    const cells = $("cells").value.trim().split(/[\s,x]+/).map(Number);
+    const frames = await ask("frames", {project: project.name, structure: $("which").value, number: 50, cells, complete: $("complete").checked});
+    let k = Math.round(+$("t").value * 50);
+    stopPlaying(); $("play").textContent = "Stop"; chosen = [];
+    playing = setInterval(() => {
+      if (tab !== "structure") return;
+      k = (k + 1) % 50; $("t").value = k / 50; $("tvalue").textContent = (k / 50).toFixed(2);
+      drawing = frames[k]; drawScene();
+    }, 80);
+  });
+};
+function along(k) {                             // look down an axis, with another pointing right
+  if (!drawing) return;
+  const z = unit(drawing.cell[k]), side = drawing.cell[(k + 1) % 3];
+  const x = unit(minus(side, z.map(v => v * dot(side, z)))), y = cross(z, x);
+  turn = [...x, ...y, ...z];
+  zoom = 1; drawScene();                        // then enlarge it to fill the window
+  const c = $("scene"), w = c.clientWidth / 2, h = c.clientHeight / 2;
+  if (seen.length) zoom = Math.min(20, Math.min(...seen.map(([x, y, r]) => Math.min((w - 30) / (Math.abs(x - w) + r), (h - 30) / (Math.abs(y - h) + r)))));
+  drawScene();
+}
+function drawScene() {
+  if (tab !== "structure") return;
+  const canvas = $("scene"), [c, w, h] = sheet(canvas), d = drawing;
+  seen = [];
+  if (!d) return;
+  const n = d.cells, centre = [0, 1, 2].map(k => d.cell.reduce((s, v, i) => s + v[k] * n[i] / 2, 0));
+  const size = Math.hypot(...d.cell.map((v, i) => Math.hypot(...v) * n[i]));      // the longest it can look
+  const s = .95 * Math.min(w, h) / size * zoom;
+  const at = P => { const q = times(turn, minus(P, centre)); return [w / 2 + s * q[0], h / 2 - s * q[1], q[2]]; };
+  const points = d.places.map(at), jobs = [];
+  const corner = (i, j, k) => d.cell[0].map((_, m) => i * d.cell[0][m] + j * d.cell[1][m] + k * d.cell[2][m]);
+  const depth = v => .45 + .55 * Math.min(1, Math.max(0, .5 + v / size));
+  for (let i = 0; i <= 1; i++) for (let j = 0; j <= 1; j++)
+    for (const [a, b] of [[corner(0, i, j), corner(1, i, j)], [corner(i, 0, j), corner(i, 1, j)], [corner(i, j, 0), corner(i, j, 1)]]) {
+      const p = at(a), q = at(b);
+      jobs.push([(p[2] + q[2]) / 2 - .01, () => { c.strokeStyle = colour("quiet"); c.lineWidth = 1; c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke(); }]);
+    }
+  const site = i => d.sites[d.atoms[i]], much = +$("style").value;        // how many rms the ellipsoids reach
+  const half = i => { const a = d.axes[i]; return much && a[0] !== null && a[3] !== null && a[6] !== null ? [a.slice(0, 3), a.slice(3, 6), a.slice(6)].map(v => v.map(x => x * much)) : null; };
+  const within = (i, to) => {                   // how much of the way to another atom is inside this one
+    const v = minus(d.places[to], d.places[i]), h = half(i);
+    return Math.min(.5, h ? 1 / Math.hypot(...h.map(a => dot(a, v) / dot(a, a))) : .3 * site(i).radius / Math.hypot(...v));
+  };
+  if ($("solid").checked) for (const {centre, faces} of d.polyhedra) for (const f of faces) {
+    const P = f.map(k => points[k]), z = P.reduce((s, p) => s + p[2], 0) / P.length;
+    const u = [0, 1, 2].map(k => P[1][k] - P[0][k]), v = [0, 1, 2].map(k => P[2][k] - P[0][k]);
+    const normal = cross([u[0] / s, -u[1] / s, u[2]], [v[0] / s, -v[1] / s, v[2]]), light = Math.abs(dot(unit(normal), [.3, .4, .866]));
+    jobs.push([z, () => {
+      c.beginPath(); P.forEach(p => c.lineTo(p[0], p[1])); c.closePath();
+      c.globalAlpha = .3 + .25 * light; c.fillStyle = site(centre).colour; c.fill();
+      c.globalAlpha = .8; c.lineWidth = 1; c.lineJoin = "round"; c.strokeStyle = site(centre).colour; c.stroke(); c.globalAlpha = 1;
+    }]);
+  }
+  for (const [i, j] of d.bonds) for (const [k, l] of [[i, j], [j, i]]) {
+    // each half in the colour of its atom, from the surface of the sphere to the middle
+    const p = points[k], q = points[l], from = within(k, l);
+    const [x0, y0, z0] = p.map((v, m) => v + from * (q[m] - v)), [x1, y1, z1] = p.map((v, m) => (v + q[m]) / 2);
+    jobs.push([(z0 + z1) / 2, () => {
+      c.lineWidth = Math.max(1.5, .16 * s); c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1);
+      c.strokeStyle = colour("paper"); c.stroke();
+      c.globalAlpha = depth((z0 + z1) / 2); c.strokeStyle = site(k).colour; c.stroke(); c.globalAlpha = 1;
+    }]);
+  }
+  const longest = d.moments.reduce((a, m) => Math.max(a, Math.hypot(...m)), 0);
+  points.forEach((p, i) => {
+    const h = half(i), egg = h && outline(h.map(a => times(turn, a).map(v => v * s)));
+    const r = egg ? Math.max(2.5, egg.long) : Math.max(2.5, .34 * site(i).radius * s);
+    seen.push([p[0], p[1], r, p[2], i]);
+    jobs.push([p[2], () => {
+      if (much && !h) {                         // no ellipsoid: a square says so
+        c.fillStyle = colour("bad"); c.fillRect(p[0] - 5, p[1] - 5, 10, 10);
+      } else if (egg) {
+        const around = () => { c.beginPath(); c.ellipse(p[0], p[1], Math.max(1, egg.long), Math.max(1, egg.short), egg.angle, 0, 7); };
+        around(); c.fillStyle = colour("paper"); c.fill(); c.globalAlpha = depth(p[2]) * (site(i).occ < .999 ? .55 : .85); c.fillStyle = site(i).colour; c.fill(); c.globalAlpha = 1;
+        c.strokeStyle = "#000a"; c.lineWidth = .8;
+        for (const line of egg.lines) { c.beginPath(); line.forEach(q => c.lineTo(p[0] + q[0], p[1] - q[1])); c.stroke(); }
+        around(); c.lineWidth = chosen.includes(i) ? 3 : 1.1; c.strokeStyle = chosen.includes(i) ? colour("accent") : "#000c"; c.stroke();
+      } else {
+      c.globalAlpha = 1; c.beginPath(); c.arc(p[0], p[1], r, 0, 7); c.fillStyle = colour("paper"); c.fill();
+      c.globalAlpha = depth(p[2]) * (site(i).occ < .999 ? .6 : 1);
+      const g = c.createRadialGradient(p[0] - r / 3, p[1] - r / 3, r / 8, p[0], p[1], r);
+      g.addColorStop(0, "#fff"); g.addColorStop(.35, site(i).colour); g.addColorStop(1, site(i).colour);
+      c.fillStyle = g; c.fill(); c.globalAlpha = 1;
+      c.lineWidth = chosen.includes(i) ? 3 : .7; c.strokeStyle = chosen.includes(i) ? colour("accent") : "#0006"; c.stroke();
+      }
+      if ($("labels").checked) { c.fillStyle = colour("ink"); c.textAlign = "left"; c.fillText(site(i).label, p[0] + r + 2, p[1] - 2); }
+    }]);
+    const m = d.moments[i];
+    if (m && Math.hypot(...m) > 1e-3) jobs.push([p[2] + .3, () => {
+      const v = times(turn, m).map(k => k / longest * 1.6 * s), x0 = p[0] - v[0] / 2, y0 = p[1] + v[1] / 2, x1 = p[0] + v[0] / 2, y1 = p[1] - v[1] / 2;
+      const a = Math.atan2(y1 - y0, x1 - x0), k = Math.min(9, Math.hypot(x1 - x0, y1 - y0) / 2);
+      c.strokeStyle = c.fillStyle = colour("ink"); c.lineWidth = 2; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+      c.beginPath(); c.moveTo(x1, y1); c.lineTo(x1 - k * Math.cos(a - .45), y1 - k * Math.sin(a - .45)); c.lineTo(x1 - k * Math.cos(a + .45), y1 - k * Math.sin(a + .45)); c.fill();
+    }]);
+  });
+  jobs.sort((a, b) => a[0] - b[0]).forEach(j => j[1]());
+  ["a", "b", "c"].forEach((name, k) => {        // the directions of the axes, in the corner
+    const v = times(turn, unit(d.cell[k])), x = 46, y = h - 46;
+    c.strokeStyle = c.fillStyle = colour("ink"); c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 26 * v[0], y - 26 * v[1]); c.stroke();
+    c.textAlign = "center"; if (Math.hypot(v[0], v[1]) > .15) c.fillText(name, x + 36 * v[0], y - 36 * v[1] + 4);
+  });
+}
+// An ellipsoid with these half axes seen along z: its outline, and the front half of the three
+// ellipses in which the planes through two of its axes cut it.
+function outline(h) {
+  const [xx, yy, xy] = [[0, 0], [1, 1], [0, 1]].map(([i, j]) => h.reduce((s, a) => s + a[i] * a[j], 0));
+  const mean = (xx + yy) / 2, apart = Math.hypot((xx - yy) / 2, xy);
+  return {long: Math.sqrt(mean + apart), short: Math.sqrt(Math.max(0, mean - apart)), angle: -Math.atan2(2 * xy, xx - yy) / 2,
+    lines: [[0, 1], [1, 2], [2, 0]].map(([i, j]) => {
+      const front = Math.atan2(h[j][2], h[i][2]);
+      return Array.from({length: 25}, (_, n) => front + (n / 24 - .5) * Math.PI).map(a => [0, 1].map(k => Math.cos(a) * h[i][k] + Math.sin(a) * h[j][k]));
+    })};
+}
+const under = e => seen.filter(([x, y, r]) => (x - e.offsetX) ** 2 + (y - e.offsetY) ** 2 <= (r + 2) ** 2).sort((a, b) => b[3] - a[3])[0];
+function spread(a) {                            // the rms displacements along the axes of the ellipsoid
+  if (!+$("style").value) return "";
+  const size = [0, 3, 6].map(k => a[k] === null ? "–" : Math.hypot(...a.slice(k, k + 3)).toFixed(3));
+  return size.includes("–") ? "\nno ellipsoid: U is not positive" : `\nrms displacements ${size.join(", ")} Å`;
+}
+let held = null, travelled = 0;
+$("scene").onpointerdown = e => { held = [e.offsetX, e.offsetY]; travelled = 0; $("scene").setPointerCapture(e.pointerId); };
+$("scene").onpointermove = e => {
+  if (!held) {
+    const u = under(e), d = drawing;
+    if (!u) return tip($("scene"));
+    const site = d.sites[d.atoms[u[4]]], m = d.moments[u[4]];
+    return tip($("scene"), e.offsetX, e.offsetY, `${site.label}  ${site.element}${site.occ < .999 ? `  occupancy ${+site.occ.toFixed(4)}` : ""}${m && Math.hypot(...m) > 1e-3 ? `\n${Math.hypot(...m).toFixed(2)} µB` : ""}${spread(d.axes[u[4]])}`);
+  }
+  const dx = (e.offsetX - held[0]) / 120, dy = (e.offsetY - held[1]) / 120;
+  travelled += Math.abs(dx) + Math.abs(dy);
+  held = [e.offsetX, e.offsetY];
+  const cx = Math.cos(dx), sx = Math.sin(dx), cy = Math.cos(dy), sy = Math.sin(dy);
+  const m = [cx, 0, sx, sy * sx, cy, -sy * cx, -cy * sx, sy, cy * cx], t = turn;
+  turn = [0, 1, 2].flatMap(i => [0, 1, 2].map(j => m[3 * i] * t[j] + m[3 * i + 1] * t[3 + j] + m[3 * i + 2] * t[6 + j]));
+  const x = unit(turn.slice(0, 3)), z = unit(cross(x, turn.slice(3, 6)));   // no drift from rounding
+  turn = [...x, ...cross(z, x), ...z];
+  tip($("scene")); drawScene();
+};
+$("scene").onpointerup = e => {
+  held = null;
+  if (travelled > .03 || !drawing) return;
+  const u = under(e);
+  chosen = u ? [...(chosen.length < 3 ? chosen : []), u[4]] : [];
+  measure(); drawScene();
+};
+$("scene").onpointerleave = () => tip($("scene"));
+$("scene").onwheel = e => { e.preventDefault(); zoom = Math.min(20, Math.max(.2, zoom * Math.exp(-e.deltaY / 600))); drawScene(); };
+function measure() {
+  const P = chosen.map(i => drawing.places[i]), name = chosen.map(i => drawing.sites[drawing.atoms[i]].label).join("–");
+  const u = P.length === 3 && [unit(minus(P[0], P[1])), unit(minus(P[2], P[1]))];
+  $("measured").textContent = P.length === 2 ? `${name}  ${Math.hypot(...minus(P[0], P[1])).toFixed(4)} Å`
+    : u ? `${name}  ${(Math.acos(Math.max(-1, Math.min(1, dot(...u)))) * 180 / Math.PI).toFixed(2)}°`
+    : P.length ? `${name}: click a second atom for the distance, a third for the angle`
+    : "drag to turn, wheel to zoom, click atoms to measure";
+}
+for (const b of document.querySelectorAll("[data-along]")) b.onclick = () => along(+b.dataset.along);
+$("labels").onchange = $("style").onchange = $("solid").onchange = drawScene;
+$("which").onchange = $("cells").onchange = $("complete").onchange = getScene;
+$("t").oninput = () => { $("tvalue").textContent = (+$("t").value).toFixed(2); getScene(); };
+addEventListener("resize", () => { drawScene(); drawFit(); drawMany(); drawMatrix(); drawImage(); });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { drawScene(); drawFit(); drawMany(); drawMatrix(); drawImage(); });
+
+// Commands ---------------------------------------------------------------------------------
+let filled = null;
+function fillForm(keep = false) {
+  const name = $("command").value, c = begun.commands[name];
+  if (!c) return;
+  $("about").textContent = c.help;
+  if (keep && filled === name) { const p = $("form").elements.namedItem("project"); if (p && project) p.value = project.name; return; }
+  filled = name;
+  $("form").replaceChildren(...c.fields.map(f => {
+    if (f.flag) return el("label", {className: "check"}, el("input", {type: "checkbox", name: f.name}), el("span", {textContent: f.help || f.option}));
+    const input = f.choices ? el("select", {name: f.name}, ...(f.required || f.default !== null ? [] : [""]).concat(f.choices).map(v => el("option", {value: v, textContent: v})))
+      : el(f.repeat ? "textarea" : "input", {name: f.name, placeholder: f.hint});
+    if (f.default !== null) input.value = f.default;
+    if (f.name === "project" && project) input.value = project.name;
+    const title = (f.option || f.name).replace(/^--?/, "") + (f.required ? " (needed)" : "");
+    return el("label", {}, title, input, el("small", {textContent: f.help + (f.repeat ? "; one on each line" : "")}));
+  }));
+}
+$("command").onchange = () => fillForm();
+$("form").onsubmit = e => { e.preventDefault(); run(); };
+$("go").onclick = run;
+$("stop").onclick = () => ask("stop").catch(complain);
+async function run() {
+  if (unsaved() && !confirm("There are changes that are not saved; the command works on the file as it is. Go on?")) return;
+  const values = {};
+  for (const i of $("form").elements) if (i.name) values[i.name] = i.type === "checkbox" ? i.checked : i.value;
+  $("output").textContent = ""; $("results").replaceChildren(); $("picture").replaceChildren();
+  await busy("", async () => { await ask("run", {command: $("command").value, values}); await follow(); });
+}
+async function follow() {
+  const out = $("output"), box = out.parentElement;
+  $("stop").disabled = false; $("go").disabled = $("refine").disabled = true;
+  try {
+    for (let start = 0; ;) {
+      const j = await ask("follow", {start}), low = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+      out.append(j.text); start = j.end;
+      if (low) box.scrollTop = box.scrollHeight;
+      $("state").textContent = `${j.command}   ${j.seconds} s` + (j.running ? "" : j.stopped ? ", stopped" : j.code === 0 ? ", done" : j.code === 1 ? ", ended without converging" : ", failed");
+      if (!j.running) { finished(j.files || []); break; }
+      await new Promise(r => setTimeout(r, 400));
+    }
+  } finally { $("stop").disabled = true; $("go").disabled = $("refine").disabled = false; }
+}
+const address = name => `/file?key=${encodeURIComponent(KEY)}&name=${encodeURIComponent(name)}`;
+async function finished(names) {
+  const list = (await ask("list")).projects;
+  listProjects(list);
+  many = null;                                    // there may be more to show
+  if (plates) {
+    plates = await ask("images");
+    const made = plates.detectors.find(n => names.includes(n) && n.endsWith(".yaml"));
+    if (made) { extra = []; onRing = []; beam = null; }     // they went into the new file
+    listDetectors(made);
+    if (made) getImage();
+  }
+  $("results").replaceChildren(...names.map(n => list.includes(n)
+    ? el("button", {textContent: "Open " + n, onclick: () => { if (mayLeave()) open(n); }})
+    : el("button", {textContent: "Show " + n, onclick: () => window.open(address(n), "_blank", "noopener")})));
+  if (names.some(n => n.endsWith(".cif")))
+    $("results").append(el("a", {textContent: "checkCIF", href: "https://checkcif.iucr.org", target: "_blank", rel: "noopener noreferrer",
+      title: "Opens the checking service of the International Union of Crystallography. Nothing is sent: you choose the file on that page."}));
+  $("picture").replaceChildren(...names.filter(n => n.endsWith(".png")).map(n => el("img", {src: address(n) + "&at=" + Date.now(), alt: n})));
+}
+
+// Text -------------------------------------------------------------------------------------
+$("text").oninput = () => { $("save").disabled = !project || $("text").value === project.text; };
+$("save").onclick = () => {
+  if ((touched() || making) && !confirm("The changes in the parameters or the model are not applied and will be lost. Go on?")) return;
+  busy("saving", async () => show(await ask("save", {project: project.name, text: $("text").value, before: project.text})));
+};
+$("saveas").onclick = () => {
+  let name = prompt("Name of the new project", project ? project.name.replace(/\.yaml$/, "_new.yaml") : "new.yaml");
+  if (!name) return;
+  if (!/\.ya?ml$/.test(name)) name += ".yaml";
+  busy("saving", async () => show(await ask("save", {project: name, text: $("text").value})));
+};
+addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); if (!$("save").disabled) $("save").click(); } });
+addEventListener("beforeunload", e => { if (unsaved()) e.preventDefault(); });
+
+busy("starting", async () => {
+  begun = await ask("begin");
+  $("manual").href = "/manual" + location.search;
+  $("quit").hidden = !begun.may_quit;
+  $("command").replaceChildren(...Object.keys(begun.commands).map(n => el("option", {textContent: n})));
+  $("command").value = "refine";
+  listProjects(begun.projects);
+  fillForm(); showTab(tab);
+  const first = begun.project && begun.projects.includes(begun.project) ? begun.project : begun.projects[0];
+  if (first) await open(first);
+  if ((await ask("follow")).running) { showTab("run"); follow().catch(complain); }
+});
+</script>
+</body>
+</html>

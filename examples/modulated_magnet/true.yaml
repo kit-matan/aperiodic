@@ -1,0 +1,32 @@
+title: simulated modulated magnet
+cell: [5.1, 6.3, 7.7, 90, 103, 90]
+q: [0, 0.2871, 0]
+symmetry:
+- -x1,x2,-x3+1/2,x4+1/2,+1
+- -x1,-x2,-x3,-x4,+1
+radiation: neutron
+wavelength: 1.5
+atoms:
+- label: Fe1
+  element: Fe
+  ion: Fe3+
+  x: [0.12, 0.23, 0.37]
+  U: [0.012, 0.015, 0.011, 0.002, -0.001, 0.003]
+  moment: [1.0, 2.0, -0.5]
+  moment_mod:
+  - sin: [1.5, 0.4, 2.0]
+    cos: [-0.7, 1.1, 0.3]
+  disp:
+  - sin: [0.012, -0.02, 0.006]
+    cos: [0.004, 0.009, -0.011]
+- label: O1
+  element: O
+  x: [0.41, 0.62, 0.14]
+  U: 0.012
+  disp:
+  - sin: [0.02, 0.01, -0.015]
+    cos: [-0.008, 0.014, 0.01]
+refine:
+  fix:
+  - '*.occ'
+  weights: [0.0, 0.0]

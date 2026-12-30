@@ -1,0 +1,14 @@
+name: Something is wrong
+description: A crash, a wrong number, or something that cannot be understood
+body:
+  - type: textarea
+    attributes: {label: "What did you do?", description: "The command or the buttons; the project file and data if you may share them. Everything here is public."}
+    validations: {required: true}
+  - type: textarea
+    attributes: {label: "What came out, and what did you expect?", description: "If another program or a paper gives a different number, say which one and how much it differs."}
+    validations: {required: true}
+  - type: input
+    attributes: {label: Version, description: The line that `aperiodic --version` prints, placeholder: "aperiodic 0.79.0, with the compiled loops"}
+    validations: {required: true}
+  - type: input
+    attributes: {label: System, placeholder: "macOS 15, Python 3.13"}

@@ -1,0 +1,41 @@
+usecutoff 0 cutoffmn 0.5 cutoffmx 200
+usecutoffsat 0 cutoffsatmn 0.5 cutoffsatmx 200
+bckgtype 1 bckgnum 3 manbckg 0 useeach 1 wtlebail 1 uklebail 0 asymm 2 usehs 1
+tofkey 1 usetofab 0 tofjason 1
+ksycos 0
+proffun 3 splitprof 0 strain 0 partbroad 0 cutoff 100
+skipfrdl 0
+end
+*******************************************************************************
+# TOF parameters - zerot, difct, difat,zeroe, difce,
+-7.000000 12050.00 9.000000 3.000000 12000.00               00000
+# TOF parameters - TCross, WCross
+ 0.800000 1.500000                                          00
+# Background parameters
+ 100.0000 0.000000 0.000000                                 111
+# Asymmetry parameters
+ 31.00000 37.00000 43.00000 47.00000 22.00000 5.000000      000000
+ 60.00000 8.000000                                          00
+# Cell parameters - a,b,c,alpha,beta,gamma
+ 7.100000 8.300000 9.200000 81.00000 96.00000 107.0000      000000
+# Gaussian parameters - sig0,sig1,sig2,sigq
+ 400.0000 30.00000 2.000000 900.0000                        0000
+# Lorentzian parameters - gam0,gam1,gam2
+ 5.000000 2.000000 1.000000                                 000
+----------------------------   s.u. block   -----------------------------------
+# TOF parameters - zerot, difct, difat,zeroe, difce,
+ 0.000000 0.000000 0.000000 0.000000 0.000000
+# TOF parameters - TCross, WCross
+ 0.000000 0.000000
+# Background parameters
+ 0.000000 0.000000 0.000000
+# Asymmetry parameters
+ 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000
+ 0.000000 0.000000
+# Cell parameters - a,b,c,alpha,beta,gamma
+ 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000
+# Gaussian parameters - sig0,sig1,sig2,sigq
+ 0.000000 0.000000 0.000000 0.000000
+# Lorentzian parameters - gam0,gam1,gam2
+ 0.000000 0.000000 0.000000
+-------------------------------------------------------------------------------

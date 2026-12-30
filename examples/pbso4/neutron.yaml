@@ -1,0 +1,23 @@
+title: PbSO4 neutron
+# See README.md for where the data come from.
+phases:
+  - name: PbSO4
+    cell: [8.48, 5.398, 6.958, 90, 90, 90]
+    symmetry: P n m a
+    atoms:
+      - {label: Pb, element: Pb, x: [0.188, 0.25, 0.167], U: 0.01}
+      - {label: S, element: S, x: [0.063, 0.25, 0.686], U: 0.01}
+      - {label: O1, element: O, x: [-0.095, 0.25, 0.600], U: 0.01}
+      - {label: O2, element: O, x: [0.181, 0.25, 0.543], U: 0.01}
+      - {label: O3, element: O, x: [0.085, 0.026, 0.806], U: 0.01}
+patterns:
+  - {name: d1a, file: neutron.gsa, format: gsas, radiation: neutron, wavelength: 1.909,
+     limits: [19.15, 153.14], background: 6,
+     profile: {U: 0.2, V: -0.42, W: 0.36, X: 0.05, SHL: 0.002}}
+refine:
+  free:                          # each line adds to those before
+    - ["b*", "PbSO4:scale"]
+    - [zero, "PbSO4:[abc]"]
+    - [W]
+    - [U, V, X]
+    - ["PbSO4:*.x", "PbSO4:*.y", "PbSO4:*.z", "PbSO4:*.Uiso"]

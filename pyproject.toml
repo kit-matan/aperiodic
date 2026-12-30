@@ -1,0 +1,55 @@
+[build-system]
+requires = ["setuptools>=77", "setuptools-rust>=1.9"]
+build-backend = "setuptools.build_meta"
+
+[project]
+# `aperiodic` on PyPI is another program; the command and the module are called aperiodic all the same
+name = "aperiodic-crystals"
+version = "0.79.0"
+description = "Refinement of standard, modulated and magnetic crystal structures"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY.md"]
+authors = [{name = "Kit Matan"}]
+keywords = ["crystallography", "diffraction", "Rietveld", "modulated structures", "magnetic structures", "superspace"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Rust",
+    "Topic :: Scientific/Engineering :: Chemistry",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+requires-python = ">=3.11"
+dependencies = ["numpy", "scipy", "gemmi>=0.7", "pyyaml"]
+
+[project.optional-dependencies]
+plot = ["matplotlib"]
+gui = ["matplotlib"]
+images = ["h5py", "hdf5plugin"]
+magnetic = ["spglib>=2.8", "irreptables"]
+hirshfeld = ["pyscf"]
+test = ["pytest", "pytest-xdist", "matplotlib", "spgrep", "spglib>=2.8", "irreptables", "markdown", "h5py", "hdf5plugin"]
+# the cctbx, with which many tests compare; not for every system and version of Python
+cctbx = ["cctbx-base"]
+
+[project.urls]
+Repository = "https://github.com/kit-matan/aperiodic"
+Manual = "https://github.com/kit-matan/aperiodic/blob/main/docs/manual.md"
+Issues = "https://github.com/kit-matan/aperiodic/issues"
+
+[project.scripts]
+aperiodic = "aperiodic.__main__:main"
+
+[tool.setuptools]
+packages = ["aperiodic"]
+package-data = {aperiodic = ["*.npz", "*.html", "*.cif", "*.dat", "*.txt", "*.md"]}
+
+# The inner loops (rust/). Without a Rust compiler the program is installed without them, and slower.
+[[tool.setuptools-rust.ext-modules]]
+target = "aperiodic._kernels"
+path = "rust/Cargo.toml"
+binding = "PyO3"
+py-limited-api = true
+optional = true
+debug = false

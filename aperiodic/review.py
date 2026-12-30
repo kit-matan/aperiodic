@@ -1,0 +1,175 @@
+"""What a model is, in plain numbers, and what in it or in its fit should not be believed yet."""
+from __future__ import annotations
+
+import numpy as np
+
+from .compare import correlations, strongest
+from .export import contents
+from .geometry import element, images, translations
+from .moments import largest_moment
+from .neutrons import atomic_weight
+from .transform import symbol
+from .wyckoff import wyckoff_letters
+
+DALTON = 1.66053907                       # g/cm^3 of one atomic mass unit in A^3
+TOO_NEAR = 0.6                            # of the sum of the covalent radii
+MOST_ATOMS = 4000                         # in the cell, for the search of short distances
+FREE_ION = 10.7                           # muB: the largest moment of any ion, Dy3+ and Ho3+
+
+
+# The model --------------------------------------------------------------------------------
+def shortest(st, count=6):
+    """[(distance, sum of the covalent radii, label, label, occupancies together)] of the pairs of
+    atoms that are nearest for their size, at their average places; none if the cell is too large."""
+    if st.subsystems or not st.atoms:
+        return []
+    every = images(st)
+    if len(every) > MOST_ATOMS:
+        return []
+    x = np.array([m.x for m in every])
+    radii = np.array([element(a).covalent_r or 1.5 for a in st.atoms])
+    of = np.array([m.atom for m in every])
+    steps = translations(st.cell, 0.1)
+    out = {}
+    for i, atom in enumerate(st.atoms):
+        d = x - x[next(k for k, m in enumerate(every) if m.atom == i)]
+        d = (d - np.round(d))[:, None] + steps
+        length = np.linalg.norm(d @ st.cell.direct, axis=2)
+        length[(length < 1e-9) & (of == i)[:, None]] = np.inf      # itself
+        length[[not atom.meets(st.atoms[k]) or m.op > 0 and min(atom.part, st.atoms[k].part) < 0
+                for k, m in zip(of, every)]] = np.inf
+        length = length.min(axis=1)
+        for k in np.argsort(length / (radii[of] + radii[i]))[:count + 1]:
+            pair = tuple(sorted((atom.label, st.atoms[of[k]].label)))
+            row = (float(length[k]), float(radii[of[k]] + radii[i]), *pair,
+                   atom.occ + st.atoms[of[k]].occ)
+            if pair not in out or row < out[pair]:
+                out[pair] = row
+    return sorted(out.values(), key=lambda v: v[0] / v[1])[:count]
+
+
+def formula(st):
+    """What the cell holds, in words, and its density in g/cm^3; None for a composite."""
+    if st.subsystems or not st.atoms:
+        return None, None
+    held = contents(st)
+    weight = sum(n * atomic_weight(name) for name, n in held.items())
+    return " ".join(f"{name}{n:.4g}" for name, n in held.items()), DALTON * weight / st.cell.volume
+
+
+def structure(st, name):
+    """The structure as built, to be compared with the one that was meant."""
+    if hasattr(st, "steps"):                                 # layers with stacking faults
+        return {"name": name, "layers": True}
+    out = {"name": name, "cell": list(st.cell.parameters), "volume": st.cell.volume,
+           "operations": len(st.group), "radiation": st.radiation}
+    try:
+        hm, number = symbol(st.group.operations)
+        out["space_group"] = {"symbol": hm, "number": number}
+    except ImportError:                                      # spglib is not needed otherwise
+        pass
+    if st.group.modulated:
+        out["q"] = st.q
+    held, density = formula(st)
+    if held:
+        out |= {"cell_contents": held, "density_g_cm3": round(density, 4)}
+    letters = wyckoff_letters(st)
+    out["atoms"] = [
+        {"label": a.label, "element": a.element, "x": np.round(a.x, 6),
+         "multiplicity": st.multiplicity(k), "wyckoff": letters[k] or None, "occ": a.occ,
+         "U": a.U[0] if a.isotropic else a.U,
+         **({"moment": a.moment} if a.magnetic else {}),
+         **({"modulated": True} if a.modulated else {})} for k, a in enumerate(st.atoms)]
+    near = shortest(st)
+    if near:
+        out["shortest_distances"] = [{"atoms": f"{a} - {b}", "A": round(d, 4)}
+                                     for d, _, a, b, _ in near]
+    return out
+
+
+def doubts_of(st, name=""):
+    """Sentences on what is hardly right in a structure."""
+    if hasattr(st, "steps"):
+        return []
+    out, where = [], f"{name}: " if name else ""
+    for d, radii, a, b, occ in shortest(st):
+        if d >= TOO_NEAR * radii or occ < 1.001 and (a != b or d > 0.05):
+            continue
+        if a == b:
+            told = f"{a} is {d:.3f} A from its own image: put it on the special position"
+        elif d < 0.3:
+            told = (f"{a} and {b} are {d:.3f} A apart: is one atom listed twice (symmetry makes the "
+                    "equivalent ones itself)? Two atoms that share a place have occupancies that "
+                    "add up to 1 at most")
+        else:
+            told = (f"{a} and {b} are {d:.3f} A apart, nearer than atoms come: look at the "
+                    "coordinates, the space group and its setting or origin")
+        out.append(where + told)
+    for a in st.atoms:
+        U = np.linalg.eigvalsh(_tensor(st, a))
+        if U.min() < -1e-9:
+            out.append(f"{where}{a.label} has a negative U ({U.min():.4g} A^2), which no atom can "
+                       "have: absorption, background, occupancy or element may be wrong")
+        elif U.mean() > 0.15 and a.element not in ("H", "D"):
+            out.append(f"{where}{a.label} has a very large U ({U.mean():.3g} A^2): is it there, "
+                       "and is it this element?")
+        if not -1e-6 <= a.occ <= 1.0005 and not a.shell:
+            out.append(f"{where}{a.label} has the occupancy {a.occ:.4g}; a full site is 1, on "
+                       "special positions too")
+    if st.magnetic and (m := largest_moment(st)) > FREE_ION:
+        out.append(f"{where}a moment of {m:.3g} muB is more than any ion has")
+    return out
+
+
+def _tensor(st, a):
+    """The Cartesian displacement tensor of an atom, in A^2."""
+    if a.isotropic:
+        return a.U[0] * np.eye(3)
+    U = a.U[[0, 3, 4, 3, 1, 5, 4, 5, 2]].reshape(3, 3)
+    M = st.cell.direct.T * st.cell.reciprocal_lengths
+    return M @ U @ M.T
+
+
+# The fit ----------------------------------------------------------------------------------
+def parameters(r, result):
+    """{name: {value, esd}} of what was refined or follows from it."""
+    ridden = set(r.ridden())
+    return {n: {"value": v, "esd": result.esds[n]} for n, v in result.values.items()
+            if result.esds[n] > 0 and n not in ridden}
+
+
+def hang_together(r, least=0.95):
+    """The pairs of refined parameters that the data hardly tell apart."""
+    try:
+        names, matrix, _ = correlations(r)
+    except (ValueError, np.linalg.LinAlgError):
+        return []
+    return strongest(names, matrix, least, 10)
+
+
+def doubts_after(result, structures, pairs=()):
+    """Sentences on what to look at before a refinement is believed; `structures` is {name: the
+    structure}."""
+    out = []
+    if not result.converged:
+        out.append("the refinement has not converged: its values and esds mean nothing yet. Go on "
+                   "from the _refined.yaml that it wrote, or refine fewer parameters")
+    for names in result.singular:
+        out.append(f"the data do not determine a combination of {', '.join(names)}: hold one of "
+                   "them, or tie them")
+    for name, value in result.at_bounds.items():
+        out.append(f"{name} ended at its bound, {value:.6g}")
+    for a, b, c in pairs:
+        out.append(f"{a} and {b} are correlated by {c:+.3f}: neither is known well by itself")
+    if (f := getattr(result, "flack", None)) and f.verdict() not in (
+            "this hand", "the data do not tell the hands apart"):
+        out.append(f"Flack's parameter is {f.x:.2f}, esd {f.esd:.2f}: {f.verdict()}. See `hand`")
+    if result.goof < 0.7:
+        out.append(f"S is {result.goof:.2f}, below 1: the sigmas of the data are too large, or "
+                   "not counting statistics; the esds go with them")
+    elif result.goof > 3:
+        out.append(f"S is {result.goof:.2f}: the model does not explain the data within their "
+                   "errors, and the esds are too small. `fit-check` shows where the fit is bad")
+    for name, st in structures.items():
+        out += doubts_of(st, name if len(structures) > 1 else "")
+    return out
