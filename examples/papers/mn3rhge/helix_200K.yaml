@@ -1,0 +1,121 @@
+title: Mn3RhGe at 200 K, long-period structure with one constant moment on all Mn
+phases:
+- name: Mn3RhGe
+  cell: [6.6185549, 6.6185549, 6.6185549, 90.0, 90.0, 90.0]
+  q: [0.0, 0.0, 0.0663]
+  symmetry:
+  - x1,x2,x3,x4,+1
+  - -x1+1/2,-x2,x3+1/2,x4,+1
+  - x1+1/2,-x2+1/2,-x3,-x4,+1
+  - -x1,x2+1/2,-x3+1/2,-x4,+1
+  - x1,x2,x3,x4+1/2,-1
+  - -x1+1/2,-x2,x3+1/2,x4+1/2,-1
+  - x1+1/2,-x2+1/2,-x3,-x4+1/2,-1
+  - -x1,x2+1/2,-x3+1/2,-x4+1/2,-1
+  atoms:
+  - label: Mn
+    element: Mn
+    x: [0.1198527, 0.2011367, 0.4572136]
+    U: 0.0131139
+    occ: 1.0
+    ion: Mn2+
+    g: 2.0
+    moment_mod:
+    - sin: [1, 0, 0]
+      cos: [0, 1, 0]
+  - label: Mn_2
+    element: Mn
+    x: [0.4572136, 0.1198527, 0.2011367]
+    U: 0.0131139
+    occ: 1.0
+    ion: Mn2+
+    g: 2.0
+    moment_mod:
+    - sin: [1, 0, 0]
+      cos: [0, 1, 0]
+  - label: Mn_3
+    element: Mn
+    x: [0.2011367, 0.4572136, 0.1198527]
+    U: 0.0131139
+    occ: 1.0
+    ion: Mn2+
+    g: 2.0
+    moment_mod:
+    - sin: [1, 0, 0]
+      cos: [0, 1, 0]
+  - label: Rh
+    element: Rh
+    x: [0.6854015, 0.6854015, 0.6854015]
+    U: 0.0094886
+    occ: 1.0
+  - label: Ge
+    element: Ge
+    x: [0.0635982, 0.0635982, 0.0635982]
+    U: 0.0062415
+    occ: 1.0
+  mmax: 1
+patterns:
+- name: b90
+  file: 200K.gss
+  radiation: neutron
+  two_theta: 89.9996
+  background: [0.0554566, -0.0169154, 0.0021323, -0.0018622, 0.0043971, 0.0021738, -0.0014887, -0.0001105]
+  limits: [18000, 105000]
+  exclude:
+  - [24900, 25500]
+  - [38200, 39300]
+  - [41900, 43500]
+  - [45200, 45750]
+  - [52000, 54700]
+  - [84000, 88500]
+  muR: 0.154420999
+  profile:
+    difC: 15093.7
+    difA: 0.0
+    difB: -12.696537857
+    alpha0: 0.0
+    alpha1: 0.06433592
+    beta0: 0.005624721
+    beta1: 0.016309445
+    betaq: 0.0
+    sig0: 0.0
+    sig1: -2.501097312
+    sig2: 19.828907009
+    sigq: 0.0
+    gam0: 0.0
+    gam1: 0.0
+    gam2: 0.0
+  zero: 0.0
+  phases:
+    Mn3RhGe:
+      scale: 0.001551783385
+      X: 0.0
+      Y: 0.0
+      S: 0.0
+refine:
+  # A moment of constant length M that turns in a plane: the sine and the cosine wave are M times two unit vectors
+  # at right angles. spin, tilt and phase are the Euler angles of the plane and of the start, for each site.
+  cycles: 40
+  equations:
+    - "Mn3RhGe:Mn.mxs1 = M*(cos(spin1)*cos(phase1) - sin(spin1)*cos(tilt1)*sin(phase1))"
+    - "Mn3RhGe:Mn.mys1 = M*(sin(spin1)*cos(phase1) + cos(spin1)*cos(tilt1)*sin(phase1))"
+    - "Mn3RhGe:Mn.mzs1 = M*(sin(tilt1)*sin(phase1))"
+    - "Mn3RhGe:Mn.mxc1 = M*(-cos(spin1)*sin(phase1) - sin(spin1)*cos(tilt1)*cos(phase1))"
+    - "Mn3RhGe:Mn.myc1 = M*(-sin(spin1)*sin(phase1) + cos(spin1)*cos(tilt1)*cos(phase1))"
+    - "Mn3RhGe:Mn.mzc1 = M*(sin(tilt1)*cos(phase1))"
+    - "Mn3RhGe:Mn_2.mxs1 = M*(cos(spin2)*cos(phase2) - sin(spin2)*cos(tilt2)*sin(phase2))"
+    - "Mn3RhGe:Mn_2.mys1 = M*(sin(spin2)*cos(phase2) + cos(spin2)*cos(tilt2)*sin(phase2))"
+    - "Mn3RhGe:Mn_2.mzs1 = M*(sin(tilt2)*sin(phase2))"
+    - "Mn3RhGe:Mn_2.mxc1 = M*(-cos(spin2)*sin(phase2) - sin(spin2)*cos(tilt2)*cos(phase2))"
+    - "Mn3RhGe:Mn_2.myc1 = M*(-sin(spin2)*sin(phase2) + cos(spin2)*cos(tilt2)*cos(phase2))"
+    - "Mn3RhGe:Mn_2.mzc1 = M*(sin(tilt2)*cos(phase2))"
+    - "Mn3RhGe:Mn_3.mxs1 = M*(cos(spin3)*cos(phase3) - sin(spin3)*cos(tilt3)*sin(phase3))"
+    - "Mn3RhGe:Mn_3.mys1 = M*(sin(spin3)*cos(phase3) + cos(spin3)*cos(tilt3)*sin(phase3))"
+    - "Mn3RhGe:Mn_3.mzs1 = M*(sin(tilt3)*sin(phase3))"
+    - "Mn3RhGe:Mn_3.mxc1 = M*(-cos(spin3)*sin(phase3) - sin(spin3)*cos(tilt3)*cos(phase3))"
+    - "Mn3RhGe:Mn_3.myc1 = M*(-sin(spin3)*sin(phase3) + cos(spin3)*cos(tilt3)*cos(phase3))"
+    - "Mn3RhGe:Mn_3.mzc1 = M*(sin(tilt3)*cos(phase3))"
+  parameters: {M: 2.0, spin1: 31, tilt1: 122, phase1: 288, spin2: 210, tilt2: 144, phase2: 156, spin3: 172, tilt3: 133, phase3: 264}
+  free:
+    - ["b[0-9]*", "Mn3RhGe:scale", M, "spin*", "tilt*", "phase*"]
+    - ["Mn3RhGe:a", "Mn3RhGe:q3"]

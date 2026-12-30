@@ -3551,7 +3551,24 @@ def run(argv):
     """The exit code of a command line; what is wrong is raised."""
     args = parser().parse_args(argv)
     logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING)
-    return args.run(args)
+    try:
+        return args.run(args)
+    except yaml.YAMLError as e:
+        where, message = mistakes.not_yaml(e)
+        name = getattr(getattr(e, "problem_mark", None), "name", "") or ""
+        raise ValueError(f"{name + ', ' if not name.startswith('<') else ''}{where}: {message}")
+    except ModuleNotFoundError as e:
+        package = (e.name or "").split(".")[0]
+        if package not in EXTRA:
+            raise
+        raise ValueError(f"this needs the package {package}, which is not installed here: "
+                         f"python -m pip install {EXTRA[package]}") from e
+
+
+# packages that only some commands need, and what to install for them
+EXTRA = {"spglib": "spglib irreptables", "irreptables": "spglib irreptables",
+         "matplotlib": "matplotlib", "pyscf": "pyscf", "h5py": "h5py hdf5plugin",
+         "hdf5plugin": "h5py hdf5plugin"}
 
 
 def main(argv=None):

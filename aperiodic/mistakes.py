@@ -174,6 +174,15 @@ def patterns_of(doc):
     return doc.get("patterns") or []
 
 
+def not_yaml(e):
+    """(where, message) of an error of the YAML reader."""
+    at = getattr(e, "problem_mark", None)
+    return (f"line {at.line + 1}, column {at.column + 1}" if at else "file",
+            "this is not YAML: " + (getattr(e, "problem", None) or str(e))
+            + ". A list or a block in one line needs its brackets closed, and a text with a "
+            "colon, * or # its quotes")
+
+
 def find(path):
     """[{where, message}] of all that is wrong in a project file."""
     path = Path(path)
@@ -181,11 +190,7 @@ def find(path):
     try:
         doc = yaml.safe_load(path.read_text(encoding="utf-8"))
     except yaml.YAMLError as e:
-        at = getattr(e, "problem_mark", None)
-        look.add(f"line {at.line + 1}, column {at.column + 1}" if at else "file",
-                 "this is not YAML: " + (getattr(e, "problem", None) or str(e))
-                 + ". A list or a block in one line needs its brackets closed, and a text with a "
-                 "colon, * or # its quotes")
+        look.add(*not_yaml(e))
         return look.found
     except (OSError, UnicodeError) as e:
         look.add("file", f"{getattr(e, 'strerror', None) or e}: {path}")

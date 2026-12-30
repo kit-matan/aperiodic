@@ -2,6 +2,13 @@
 
 What a user notices. The numbers before 1.0 may still bring changes of the project file; they are named here.
 
+## 0.81.0
+
+- Tutorials [from published papers](examples/papers/README.md) with their measured data and the numbers of the paper beside ours: the magnetic structure of Mn3IrSi, the long-period one of
+  Mn3RhGe from 195 to 225 K, and the helix of electric dipoles in BiCu0.1Mn6.9O12 from 150 to 377 K.
+- A project that is not YAML, for instance because of a colon in its title, is an error with the line in it for every command; `refine` ended in a traceback.
+- A command that needs a package that is not installed says how to install it.
+
 ## 0.80.0
 
 Methods from papers of 2024 to 2027:

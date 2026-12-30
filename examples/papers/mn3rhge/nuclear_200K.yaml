@@ -1,0 +1,63 @@
+title: Mn3RhGe at 200 K, the structure of 240 K without moments
+phases:
+- name: Mn3RhGe
+  cell: [6.6235926, 6.6235926, 6.6235926, 90.0, 90.0, 90.0]
+  symmetry: P 21 3
+  atoms:
+  - label: Mn
+    element: Mn
+    x: [0.1198527, 0.2011367, 0.4572136]
+    U: 0.0131139
+    occ: 1.0
+  - label: Rh
+    element: Rh
+    x: [0.6854015, 0.6854015, 0.6854015]
+    U: 0.0094886
+    occ: 1.0
+  - label: Ge
+    element: Ge
+    x: [0.0635982, 0.0635982, 0.0635982]
+    U: 0.0062415
+    occ: 1.0
+patterns:
+- name: b90
+  file: 200K.gss
+  radiation: neutron
+  two_theta: 89.9996
+  background: [0.0661029, -0.011288, -0.0001659, -0.0007915, 0.0030499, 0.0013545, -0.0015674, 0.0017233]
+  limits: [18000, 105000]
+  exclude:
+  - [24900, 25500]
+  - [38200, 39300]
+  - [41900, 43500]
+  - [45200, 45750]
+  - [52000, 54700]
+  - [84000, 88500]
+  muR: 0.154420999
+  profile:
+    difC: 15093.7
+    difA: 0.0
+    difB: -12.696537857
+    alpha0: 0.0
+    alpha1: 0.06433592
+    beta0: 0.005624721
+    beta1: 0.016309445
+    betaq: 0.0
+    sig0: 0.0
+    sig1: -2.501097312
+    sig2: 19.828907009
+    sigq: 0.0
+    gam0: 0.0
+    gam1: 0.0
+    gam2: 0.0
+  zero: 0.0
+  phases:
+    Mn3RhGe:
+      scale: 0.001523998055
+      X: 0.0
+      Y: 0.0
+      S: 0.0
+refine:
+  free:
+    - ["b[0-9]*", "Mn3RhGe:scale"]
+    - ["Mn3RhGe:a"]

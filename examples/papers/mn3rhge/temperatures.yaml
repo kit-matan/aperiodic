@@ -1,0 +1,7 @@
+title: Mn3RhGe between 195 and 225 K
+vary: T
+unit: K
+files: "{}K.gss"
+starts: {200: helix_200K_refined.yaml}
+output: temperatures
+plot: ["Mn3RhGe:q3", M]

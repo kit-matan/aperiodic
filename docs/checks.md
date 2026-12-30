@@ -527,6 +527,25 @@ Then measured data, which are not in the repository. Roughnesses and thicknesses
 - No open measured data with polarised neutrons were at hand. A simulated iron film with 3 % noise, started from wrong values, came back as 249.98(4) A (250),
   4.603(5) (4.6) and 24.96(4) degrees (25), goodness of fit 1.01.
 
+## Against published papers with open data
+
+Measured patterns that the authors gave away, refined from the beginning with projects written here; the steps are in [`examples/papers`](../examples/papers/README.md). Neutron powders of WISH, one bank each.
+
+| Structure | Number | Paper | Aperiodic |
+|---|---|---|---|
+| BiCu0.1Mn6.9O12, 600 K | O y, z | 0.3126(2), 0.1755(2) | 0.3126(2), 0.1756(2) |
+| | U of Bi (A^2) | 0.056(2) | 0.055(2) |
+| the same, 300 K, helix | third component of q | 0.0974(5) | 0.0968(2) |
+| | displacement of Bi (A) | 0.38 (table), 0.41(1) (text) | 0.36 |
+| Mn3IrSi, 300 K | Mn x, y, z | 0.1179(13), 0.2073(8), 0.4549(7) | 0.1172(7), 0.2074(5), 0.4563(5) |
+| the same, 5 K | group; moment (Bohr magnetons) | P2_13; 2.92(1) | P2_13; 2.92 |
+| Mn3RhGe, 200 K | group | P2_12_12_1.1'(00g)000s | the same |
+| | third component of k; moment | 0.0663(1); 1.8(2) | 0.0601(1); 2.22(2) |
+
+- The cells are 0.09 to 0.12 % larger than in the papers, because the scale of the times of flight is that of the headers and was not calibrated.
+- The vector of Mn3RhGe differs by far more than its esds. It changes by 0.002 per kelvin there, and the other temperatures of the same data lie on one curve with it; a different
+  temperature of 3 K would explain it. This was not settled, nor was the difference of the moments. A second solution fits almost as well.
+
 ## Structures opened from Jana
 
 With Jana's final parameters and only the scale (powders: scales and background) refined, against the R value

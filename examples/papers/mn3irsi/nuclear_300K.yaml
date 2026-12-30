@@ -1,0 +1,26 @@
+title: Mn3IrSi at 300 K, the bank at 153 degrees
+phases:
+  - name: Mn3IrSi
+    cell: [6.504, 6.504, 6.504, 90, 90, 90]
+    symmetry: P 21 3
+    atoms:
+      - {label: Mn, element: Mn, x: [0.118, 0.207, 0.455], U: 0.01}
+      - {label: Ir, element: Ir, x: [0.683, 0.683, 0.683], U: 0.006}
+      - {label: Si, element: Si, x: [0.066, 0.066, 0.066], U: 0.006}
+patterns:
+  - name: b153
+    file: 300K_153.gss
+    radiation: neutron
+    two_theta: 152.911
+    background: 8
+    limits: [15000, 90000]
+    muR: 0.6
+    exclude: [[25250, 25800], [29550, 30180], [41750, 42650], [48400, 49300], [71200, 72300]]
+    profile: {difC: 20752.1, alpha0: 0, alpha1: 0.0666, beta0: 0.00508, beta1: 0.00449, sig1: 41, gam1: 8}
+refine:
+  free:
+    - ["b[0-9]*", "Mn3IrSi:scale"]
+    - ["Mn3IrSi:a"]
+    - [muR, difB]
+    - [sig1, sig2, alpha1, beta0, beta1]
+    - ["Mn3IrSi:*.x", "Mn3IrSi:*.y", "Mn3IrSi:*.z", "Mn3IrSi:*.Uiso"]
