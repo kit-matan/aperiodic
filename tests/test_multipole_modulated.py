@@ -96,10 +96,15 @@ def test_against_the_supercell(symmetry):
     assert abs(held - expected).max() > .02 * abs(expected).max()
 
 
-def test_a_rigid_body_by_the_published_integral():
-    """Equations 3 to 5 and 9 of T. Rekis, Acta Cryst. A83 (2027), written out with 64 nodes of
+@pytest.mark.parametrize("axes", [1, 3])
+def test_a_rigid_body_by_the_published_integral(axes):
+    """Equations 3 to 8 of T. Rekis, Acta Cryst. A83 (2027), written out with 64 nodes of
     Gauss and Legendre: a molecule that swings by 20 degrees and moves by .02 and .03 of the cell,
-    as in the paper's example, about an axis in no special direction."""
+    as in the paper's example, about an axis in no special direction; or by R_x R_y R_z.
+
+    The density turns by R = R_x R_y R_z, so its form factor is f(R^T S) with
+    R^T = R_z^T R_y^T R_x^T. The order matters as soon as it turns about more than one axis: with
+    R_x^T R_y^T R_z^T some reflections are off by a hundredth of the strongest."""
     st, H = model(q=(.14, .29, .11)), indices(80)
     H[:, 3] = np.arange(80) % 7 - 3
     direct, q = st.cell.direct, np.asarray(st.group.q)
@@ -107,9 +112,18 @@ def test_a_rigid_body_by_the_published_integral():
     centre, axis = np.mean(basic, axis=0), np.array([.3, -.5, .8])
     axis /= np.linalg.norm(axis)
 
-    def turn(t):
-        a, K = np.radians(-20) * np.sin(2 * np.pi * t), np.cross(np.eye(3), -axis)
+    def about(axis, a):
+        K = np.cross(np.eye(3), -axis)
         return np.eye(3) + np.sin(a) * K + (1 - np.cos(a)) * K @ K
+
+    def turns(t):
+        if axes == 1:
+            return [about(axis, np.radians(-20) * np.sin(2 * np.pi * t))]
+        return [about(np.eye(3)[i], np.radians(a) * np.sin(2 * np.pi * (t + p)))
+                for i, a, p in ((0, 15, 0), (1, -12, .1), (2, 20, .3))]
+
+    def turn(t):
+        return np.linalg.multi_dot([np.eye(3), *turns(t)])
 
     def place(x, t):
         new = turn(t) @ ((x - centre) @ direct) @ np.linalg.inv(direct)
@@ -136,7 +150,7 @@ def test_a_rigid_body_by_the_published_integral():
     k = st.cell.cartesian_q(K)
     s = np.linalg.norm(k, axis=1) / 2
     nodes, w = np.polynomial.legendre.leggauss(64)
-    pole, F = st.atoms[0].multipole, np.zeros(len(H), complex)
+    pole, F, other = st.atoms[0].multipole, np.zeros(len(H), complex), np.zeros(len(H), complex)
     to = [(x - basic[0]) @ direct for x in basic[1:]]
     x = to[0] / np.linalg.norm(to[0])
     z = to[1] - (to[1] @ x) * x
@@ -144,13 +158,16 @@ def test_a_rigid_body_by_the_published_integral():
     pole.frame = np.array([x, np.cross(z, x), z])
     for t, w in zip((nodes + 1) / 2, w / 2):
         for a, x in zip(st.atoms, basic):
-            f = scattering_factor(a.element, s, "xray", .71073)
+            f = g = scattering_factor(a.element, s, "xray", .71073)
             if a is st.atoms[0]:
-                f = f - scattering_factor("C", s).real + pole.factor(
-                    pole.radial_parts(s), k @ turn(t))[0]
-            F += w * f * np.exp(2j * np.pi * (K @ place(x, t) + H[:, 3] * t))
-    F *= np.exp(-8 * np.pi**2 * .02 * s**2)
-    assert abs(found - F).max() < 2e-5 * abs(F).max()
+                f, g = (f - scattering_factor("C", s).real + pole.factor(
+                    pole.radial_parts(s), k @ R)[0] for R in
+                    (turn(t), np.linalg.multi_dot([np.eye(3), *turns(t)[::-1]])))
+            wave = w * np.exp(2j * np.pi * (K @ place(x, t) + H[:, 3] * t))
+            F, other = F + f * wave, other + g * wave
+    F, other = (a * np.exp(-8 * np.pi**2 * .02 * s**2) for a in (F, other))
+    assert abs(found - F).max() < 1e-8 * abs(F).max()
+    assert (abs(found - other).max() < 1e-8 * abs(F).max()) == (axes == 1)
 
 
 def test_commensurate():
