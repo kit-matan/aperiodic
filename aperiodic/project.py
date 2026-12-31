@@ -11,6 +11,7 @@ import numpy as np
 import yaml
 
 from .anharmonic import LENGTHS, LETTERS, NAMES, SIZE
+from . import difference
 from .cell import Cell
 from .data import (absent_in_twin, absent_spots, equivalent_to, exactly, merge, padded, read_batches,
                    read_cif, read_free, read_shelx, read_paths, read_wavelengths, transform,
@@ -18,6 +19,7 @@ from .data import (absent_in_twin, absent_spots, equivalent_to, exactly, merge, 
 from .dynamical import KEYS as DYNAMICAL
 from .dynamical import DynamicalRefinement, Experiment
 from .geometry import Bonding
+from .beside import CrystalPattern, read_crystal, updated_crystal
 from .joint import JointData, JointRefinement
 from .lines import LineFit
 from .multipole import KEYS as MULTIPOLE
@@ -52,7 +54,7 @@ COMMON = OF_SET - {"scale", "extinction", "twin", "batches", "half_wave", "third
 TIES = {"links", "equations", "parameters", "bounds"}
 REFINE = {"scale", "extinction", "extinction_by_domain", "extinction_model", "twin", "weights",
           "half_wave", "third_wave", "weights_on", "outliers", "least_extinction", "fix", "free", *TIES,
-          "cycles", "observed", "batches", "thickness", "frame_scales", "frame_turns", "mosaicity",
+          "cycles", "tolerance", "observed", "batches", "thickness", "frame_scales", "frame_turns", "mosaicity",
           "esds"}
 
 RIDING = {"atoms", "on", "neighbours", "shape", "distance", "angle", "U", "torsion", "length"}
@@ -66,7 +68,7 @@ PATTERN = {"name", "file", "format", "bank", "radiation", "profile", "zero", "mu
            "background_points", "limits", "exclude", "window", "phases", "abs_width",
            "weight", "background_function", "background_inverse", "background_peaks",
            "background_debye", "background_file", "background_format", "background_scale",
-           "lines", "lines_free", "orientation"}
+           "lines", "lines_free", "orientation", "difference"}
 CONSTANT_WAVELENGTH = {"wavelength", "ratio", "polarization", "displacement", "radius", "offset",
                        "transparency", "emission", "instrument", "simpson", "plate", "mut", "slit"}
 OF_FLIGHT = {"two_theta", "gsas_shape"}
@@ -236,7 +238,9 @@ def with_paths(doc, folder, new):
 
     def there(block):
         return {**block, **{key: str((folder / block[key]).resolve())
-                            for key in ("file", "background_file") if block.get(key)}}
+                            for key in ("file", "background_file") if block.get(key)},
+                **({"difference": there(block["difference"])}
+                   if isinstance(block.get("difference"), dict) else {})}
     doc = dict(doc)
     if doc.get("information"):
         doc["information"] = [str((folder / f).resolve()) for f in _files(doc)]
@@ -244,7 +248,8 @@ def with_paths(doc, folder, new):
         doc["data"] = [there(b) for b in doc["data"]] if isinstance(doc["data"], list) \
             else there(doc["data"])
     if doc.get("patterns"):
-        doc["patterns"] = [there(b) for b in doc["patterns"]]
+        doc["patterns"] = [{**there(b), "data": there(b["data"])} if "crystal" in b else there(b)
+                           for b in doc["patterns"]]
     for key in "scaling", "solvent", "hirshfeld":
         if isinstance(doc.get(key), dict):
             doc[key] = there(doc[key])
@@ -323,7 +328,7 @@ class Project:
         for key in "dynamical", "solvent":
             if doc.get(key):
                 raise ValueError(f"'{key}' does not go with several sets of data")
-        _known(self.settings, COMMON | {"fix", "free", "cycles", *TIES},
+        _known(self.settings, COMMON | {"fix", "free", "cycles", "tolerance", *TIES},
                "refine, with several sets of data")
         names = [str(b.get("name", k)) for k, b in enumerate(sets, 1)]
         if len(set(names)) < len(names) or any(set(n) & set(":/* ") for n in names):
@@ -640,6 +645,16 @@ def _tied(refinement, settings):
     if settings.get("equations") or settings.get("parameters"):
         refinement.relate(settings.get("equations"), settings.get("parameters"))
     refinement.bound(settings.get("bounds"))
+    return _until(refinement, settings)
+
+
+def _until(refinement, settings):
+    """With the `tolerance` of `refine`, the shift in esds at which it may stop."""
+    value = settings.get("tolerance", refinement.tolerance)
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 < value <= .3:
+        raise ValueError("refine: 'tolerance' is the largest shift in esds at which a refinement "
+                         f"may stop, a number up to 0.3, not {value!r}")
+    refinement.tolerance = float(value)
     return refinement
 
 
@@ -741,6 +756,8 @@ def _updated_pattern(old, pat):
     """The block of a pattern with its present values."""
     if isinstance(pat, PairPattern):
         return _updated_pairs(old, pat)
+    if isinstance(pat, CrystalPattern):
+        return updated_crystal(old, pat)
     new = {**old, "profile": {k: round(v, 9) for k, v in pat.profile.items()},
            "zero": round(pat.zero, 7), "background": _rounded(pat.background)}
     if pat.background_inverse is not None:
@@ -836,7 +853,7 @@ class PowderProject:
         _known(doc, {"title", "phases", "patterns", "refine", "information"}, "powder project")
         self.information = _files(doc)
         self.settings = dict(doc.get("refine") or {})
-        _known(self.settings, {"free", "cycles", *TIES}, "refine")
+        _known(self.settings, {"free", "cycles", "tolerance", *TIES}, "refine")
         for key in "phases", "patterns":
             if not isinstance(doc.get(key) or [], list):
                 raise ValueError(f"'{key}' is a list: each starts with a dash, '- name: ..'")
@@ -869,6 +886,9 @@ class PowderProject:
             _known(block, set(block), "patterns")
             block = dict(block)
             where = f"pattern {block.get('name', '?')}"
+            if "crystal" in block:
+                out.append(read_crystal(block, where, self.phases, self.folder))
+                continue
             if block.get("pairs"):
                 out.append(self._pairs(block, where, points))
                 continue
@@ -896,6 +916,10 @@ class PowderProject:
             else:
                 x = points(block, path, lambda: read(path, kind, bank, tof))
                 data = x, np.ones(len(x)), np.ones(len(x))
+            taken = block.pop("difference", None)
+            if taken is not None:
+                data, block["difference"] = self._taken_off(taken, data, block, kind, tof, where,
+                                                            points is not None)
             empty = block.pop("background_file", None)
             of_empty = block.pop("background_format", kind), block.pop("background_scale", 1.0)
             if empty:
@@ -905,6 +929,22 @@ class PowderProject:
                 *data, points=block.pop("background_points", None),
                 phases={k: InPattern(**(v or {})) for k, v in phases.items()}, **block))
         return out
+
+    def _taken_off(self, taken, data, block, kind, tof, where, dry):
+        """The data less those of another pattern, and how that was done."""
+        where += ", difference"
+        _known(taken, difference.KEYS, where)
+        if not taken.get("file"):
+            raise ValueError(f"{where}: missing file, the pattern without magnetic order")
+        if dry:
+            return data, difference.Taken(taken["file"])
+        other = read(self.folder / taken["file"], taken.get("format", kind), taken.get("bank"),
+                     tof)
+        *data, how = difference.take_off(
+            data, other, **{k: taken[k] for k in ("times", "moved", "error") if k in taken},
+            tof=tof, limits=block.get("limits"), exclude=block.get("exclude") or (),
+            file=Path(taken["file"]).name)
+        return data, how
 
     def _pairs(self, block, where, points):
         """A pair distribution function."""
@@ -964,7 +1004,7 @@ class PowderProject:
             [Link(**ln) for ln in self.settings.get("links", [])],
             self.settings.get("equations"), self.settings.get("parameters"))
         out.bound(self.settings.get("bounds"))
-        return out
+        return _until(out, self.settings)
 
     def updated(self, refinement):
         r = _rounded
@@ -1215,13 +1255,18 @@ def solved_document(doc, structure, fractions=None, phase=None, pairs=()):
     return new
 
 
-def subgroup_document(doc, before, after, supercell, phase=None, vectors=()):
+def subgroup_document(doc, before, after, supercell, phase=None, vectors=(), indices=None):
     """The project with the structure `before` (in the named phase of a powder) replaced by a
     magnetic or distorted one from representation analysis, in a cell with the axes `supercell`
     (rows) of the former; returns it and what was left out. `vectors` are the propagation vectors,
-    which the satellite indices of single-crystal data, if there are any, count."""
+    which the satellite indices of single-crystal data, if there are any, count; or `indices` makes
+    the matrix for the data from the one that they have."""
     r, notes = _rounded, []
-    group, same = after.group, len(after.atoms) == len(before.atoms)
+    group = after.group
+    more = len(after.atoms) - len(before.atoms)
+    same = not more and group.commensurate == before.group.commensurate
+    why = "because there are more independent atoms than before" if more > 0 else \
+        "because the independent atoms are others now"
     names = {b.label: a.label for b, a in zip(before.atoms, after.atoms)}
     volume = abs(np.linalg.det(supercell))
     new = {"cell": r(after.cell.parameters)}
@@ -1229,6 +1274,8 @@ def subgroup_document(doc, before, after, supercell, phase=None, vectors=()):
         new["q"] = [r(q) for q in after.q] if group.d > 1 else r(after.q)
     if group.d > 1:
         new["waves"] = group.waves.tolist()
+    if group.commensurate:
+        new["commensurate"] = {"t0": r(group.t0)[0] if group.d == 1 else r(group.t0)}
     new["symmetry"] = [str(op) if group.modulated else ",".join(
         [*str(op).replace("x1", "x").replace("x2", "y").replace("x3", "z").split(",")[:3],
          *([f"{op.time:+d}"] if after.magnetic else [])]) for op in group.operations]
@@ -1246,7 +1293,7 @@ def subgroup_document(doc, before, after, supercell, phase=None, vectors=()):
             if old.get(key) and same:
                 new[key] = relabelled(old[key], names)
             elif old.get(key):
-                notes.append(f"'{key}', because there are more independent atoms than before")
+                notes.append(f"'{key}', {why}")
         if old.get("tables"):
             notes.append("'tables', whose symmetry codes counted the operations of the other group")
     if phase is not None:
@@ -1256,9 +1303,20 @@ def subgroup_document(doc, before, after, supercell, phase=None, vectors=()):
         for block in doc["phases"]:
             if block["name"] == phase:
                 carry(block, ("riding", "restraints", "rigid", "bonds"))
-                block = {"name": phase, **new, **({"mmax": orders} if group.modulated else {})}
+                block = {"name": phase, **new, **({"mmax": orders} if group.modulated and not group.commensurate else {})}
             phases.append(block)
         for block in doc.get("patterns") or []:
+            if block.get("crystal") == phase:
+                data = _subgroup_data({**block, "radiation": "neutron"}, after, supercell, vectors, indices)
+                if data is None:
+                    notes.append(f"the crystal {block.get('name', '')}: its reflections need other indices")
+                    continue
+                own = dict(block.get("refine") or {})
+                _smaller_scale(own, volume)
+                if volume > 1.5 and own.pop("twin", None):
+                    notes.append(f"'twin' of {block.get('name', '')}, whose laws are for the smaller cell")
+                patterns.append({**block, "data": data, "refine": own})
+                continue
             own = (block.get("phases") or {}).get(phase)
             if own and not np.array_equal(supercell, np.eye(3)):
                 own = dict(own)
@@ -1279,7 +1337,7 @@ def subgroup_document(doc, before, after, supercell, phase=None, vectors=()):
             new[key] = doc[key]
     if not doc.get("data"):
         return new, notes
-    data = _subgroup_data(doc, after, supercell, vectors)
+    data = _subgroup_data(doc, after, supercell, vectors, indices)
     if not data:
         notes.append("'data' and 'refine': the reflections need other indices"
                      + " or neutrons" * after.magnetic)
@@ -1289,15 +1347,11 @@ def subgroup_document(doc, before, after, supercell, phase=None, vectors=()):
                 if same or k not in {"fix", "free", *TIES}}
     for key in {"fix", "free", "links", "equations", "bounds"} & set(settings):
         settings[key] = relabelled(settings[key], names)
-    if volume > 1.5:
-        for key, power in ("scale", 1), ("extinction", 2):       # of |F|, of |F|^2
-            if settings.get(key) and (key == "scale" or    # the other model has the volume
-                                      settings.get("extinction_model", "shelx") == "shelx"):
-                settings[key] = float(settings[key] / volume**power)
-        if settings.pop("twin", None):
-            notes.append("'twin', whose laws are for the smaller cell")
+    _smaller_scale(settings, volume)
+    if volume > 1.5 and settings.pop("twin", None):
+        notes.append("'twin', whose laws are for the smaller cell")
     if not same and {"fix", "free", *TIES} & set(doc.get("refine") or {}):
-        notes.append("'fix', 'free', 'links' and 'equations', because there are more independent atoms than before")
+        notes.append(f"'fix', 'free', 'links' and 'equations', {why}")
     if settings:
         new["refine"] = settings
     if "cell_esd" in doc and volume < 1.5:
@@ -1305,7 +1359,17 @@ def subgroup_document(doc, before, after, supercell, phase=None, vectors=()):
     return new, notes
 
 
-def _subgroup_data(doc, after, supercell, vectors):
+def _smaller_scale(settings, volume):
+    """The scale and the extinction of a crystal for a cell that is so many times larger."""
+    if 0.9 < volume < 1.1:
+        return
+    for key, power in ("scale", 1), ("extinction", 2):           # of |F|, of |F|^2
+        if settings.get(key) and (key == "scale" or        # the other model has the volume
+                                  settings.get("extinction_model", "shelx") == "shelx"):
+            settings[key] = float(settings[key] / volume**power)
+
+
+def _subgroup_data(doc, after, supercell, vectors, indices=None):
     """The data block with the indices of the new cell; None if they are not to be had."""
     data, group = doc["data"], after.group
     kind = str(data.get("format", "shelx"))
@@ -1313,6 +1377,12 @@ def _subgroup_data(doc, after, supercell, vectors):
     if after.magnetic and doc.get("radiation") != "neutron" or kind.endswith("5"):
         return None
     K = np.reshape(vectors, (-1, 3)).astype(float)
+    if indices is not None:
+        T = np.asarray(data.get("transform", np.eye(3)), float)
+        if T.shape != (3 + d, 3) or d > 1:
+            return None
+        T = indices(T)
+        return {**data, "transform": [_rounded(row) for row in T]}
     if group.modulated:
         same = d == 0 or d == len(K) == group.d and np.allclose(group.vectors, K, atol=1e-6)
         return data if same else None

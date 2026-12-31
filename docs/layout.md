@@ -14,6 +14,7 @@
 | `diagnose.py` | what a finished fit tells: held parameters, normal differences, where the misfit lies, Wilson statistics |
 | `equations.py`, `joint.py`, `series.py`, `parametric.py` | equations between parameters; several sets of data; series of measurements; functions fitted to their results |
 | `commensurate.py` | a commensurate structure written as the ordinary one it is |
+| `unfold.py` | a structure in a supercell as a modulated one, and back |
 | `transform.py`, `distortion.py` | other cells, origins and subgroups; distorted structures from a CIF |
 | `lookup.py`, `group_commands.py` | what the tables say about a group: operations, positions, moments, reflection conditions |
 | `tensors.py` | the tensors of physical properties that a group allows |
@@ -25,6 +26,9 @@
 | `magcalc.py` | projects for pyMagCalc: crystal symmetry, bonds, spins |
 | `fullprof.py` | .pcr files of crystal and magnetic structures |
 | `peaks.py` | cell and modulation vectors from peak lists, propagation vectors from powder lines |
+| `satellites.py`, `satellite_commands.py` | the propagation vector from the whole powder pattern: `find-k --profile` |
+| `ranking.py`, `ranking_commands.py` | several models against the same data, and which is worth its parameters: `rank` |
+| `difference.py` | the magnetic part of a powder pattern: another one moved and taken off, and the errors that remain |
 | `images.py`, `integrate.py` | detector images; spots, orientation and intensities |
 | `area.py`, `cake.py`, `strain.py` | powders on area detectors: where the detector is; masks, corrections, integration; strain |
 | `texture.py` | spherical harmonics for the orientation of the crystallites |
@@ -50,6 +54,8 @@
 | `complete.py` | light elements told apart, hydrogens placed |
 | `modulate.py` | modulated structures from the peaks of a powder |
 | `moments.py` | the moments of every magnetic group fitted from random starts |
+| `beside.py` | reflections of a crystal beside powder patterns in one refinement |
+| `arrangements.py` | whether two arrangements of moments are the same, and an arrangement in words |
 | `composite.py` | the subsystems of a composite crystal |
 | `dynamical.py`, `pets.py` | dynamical electron diffraction; the files of PETS2 |
 | `gui.py`, `gui.html`, `views.py`, `model.py`, `compare.py`, `detectorview.py` | the window: its server, its page, what it shows of a project, the forms of the model, many patterns together, and images of detectors |

@@ -22,6 +22,7 @@ make of the cookbook's examples stands in the [manual](manual.md) beside each of
 | Displacement wave, crenel | Bessel functions, sinc |
 | Legendre waves for position and U, 5 superspace groups | plain sum over the commensurate supercell; Jana2020 (CrPO, see below) |
 | Commensurate structures, nuclear, magnetic and crenel, 9 combinations of q and t0 | the plain supercell: intensities, absences, equivalents, distances and map; cctbx for one of them; Jana2020 (see below) |
+| `transform --modulated` and `--supercell` | random structures in 3 to 6 cells, and structures with crenels, waves of moment and occupancy unfolded from superspace: structure factors within 1e-7 of the strongest, the superspace group and q found again; simulated crystal (`hkl` and `hklm`) and powder data give the same R both ways |
 | Crenels and polynomials with two and three vectors, nuclear and magnetic, incommensurate and commensurate, in crystals and powders | their Fourier series; the plain supercell; the crystal atom by atom; finite differences |
 | Crenels tied in t | the tie holds through a refinement in which cell, q and atoms move; Jana's CrPO |
 | Commensurate refinement; twin whose spots are listed one by one | recovery of simulated structures |
@@ -36,6 +37,14 @@ make of the cookbook's examples stands in the [manual](manual.md) beside each of
 | Fundamental parameters: whole peaks at 15, 40 and 100 degrees, sharp lines | NIST's FPAPC program, within 0.3 % of the peak height with Soller slits |
 | Axial divergence of line source, sample and slit | 200,000 traced rays, within 0.15 % of the peak height |
 | Readers of detector images, ten kinds of file: pixels, and where each points in space | dxtbx of DIALS, equal to seven digits; for Bruker's files the hand is SAINT's instead |
+| Bruker frames of oblong Photon detectors; Igor's text files of powder data | the pixel of 0.135 mm that all sizes of the detector have; files as J-PARC writes them |
+| A second part of a crystal or a second vector, where b is near c times the square root of 3 | drawn images: the turn of 60 degrees, one vector and more than 92 % of the spots, with the cell given or not |
+| A crystal and a powder in one refinement | intensities, weights and chi^2 are those of the two separate refinements together; derivatives by finite differences; from simulated data, where the crystal has satellites only, the size of the moments, their directions and the scale of the crystal come back |
+| Images of a crystal of three parts with a nearly hexagonal net | drawn images: one vector, beta 90.18 and turns of 120 degrees come back, with the cell given and without; the esds of cell and q against the scatter of 30 drawn crystals (0.7 to 1.2 times it with intensities enough) |
+| Statistics of scaled data | counts and sums made by hand; CC1/2 of equal signal and noise is 2/3 |
+| Crenels in `check` and `fit-check --waves` | least distances by stepping through t; the electrons of the cell from F(0); simulated crystals of both kinds are told apart, and first satellites, which see one harmonic, are not |
+| Different magnetic arrangements that fit the same data | the likeness against moments moved cell by cell under all eight operations of Pnma; a helix found again as the only one from a simulated crystal, and one of several from a weak simulated powder |
+| Moments held to a line, a circle or a plane | the number of parameters left, counted by hand; slopes against differences |
 | Intensities from images of modulated thiourea (Bruker, 787 images) | as measured, equivalent main reflections agree to 7.7 % (in SAINT's files to 21 %); scatter against SAINT's 5 to 17 % for strong ones |
 | Intensities from images of cytidine (Pilatus, 6250 images) | DIALS: strong reflections of the scan that can be compared differ by 1.1 %; R_meas 9.3 % (DIALS 7.8 %); solved and refined from them to R1 0.045 |
 | Share of the second part of two twins, from their images, then refined | 0.209, 0.2061(4) against the published 0.200(10); 0.463, 0.4629(9) against 0.463(3) |
@@ -88,6 +97,11 @@ make of the cookbook's examples stands in the [manual](manual.md) beside each of
 | One structure with several sets of data, and reflections with a wavelength each | finite differences; the sets one by one; recovery of simulated structures; Jana2020 (X-ray and neutron blocks, below) |
 | Equations between parameters | links and symmetry constraints that say the same; finite differences |
 | Cell, origin, q and subgroup transformations, 447 of them | the intensities of every reflection stay what they were |
+| `find-k --profile`: the propagation vector from the whole pattern | drawn vectors in three cells; its uncertainty against 200 drawn patterns (scatter 0.99 of it, chi^2 of the true vector higher by 0.99 on average; it should be 1); the law of chance against 200 000 drawn sets of heights; four patterns without satellites, where nothing stands out |
+| the same on measured patterns | Mn3RhGe at 200 K: (0 0 0.0605(2)), 0.061 from single peaks of another bank; BiCu0.1Mn6.9O12 at 300 K, without its satellites: (0 0 0.0960(2)), 0.0968(2) from the refined modulation and 0.0974(5) in the paper |
+| `rank`: what a useless parameter takes from chi^2 | noise with neighbours correlated by 0, 0.5 and 0.9, where t is (1 + r) / (1 - r) = 1, 3 and 19: found within 3 %; five smooth curves that have nothing to do with it take 0.92 to 1.04 of the unit each. Polynomials of order 1 to 7 on points drawn with order 3: 3 is chosen in more than 90 % |
+| `difference`: the magnetic part of a pattern | drawn pairs of patterns, 10 to 14 of each kind: a change of the cell of -0.12 % comes back to 0.001 %, an error of 3 % of the nuclear lines as 2.8 %; the moment within its esd (mean 3.1996 for 3.2, S 0.98); derivatives by finite differences; an offset of 5000 counts leaves the R factors as they are |
+| the same on measured patterns | Mn3IrSi, 5 K less 300 K: moment 1.41(2), 1.97(8), -1.70(7), from the full pattern 1.41(5), 1.94(17), -1.66(15), in the paper 1.51(2), 1.8(3), -1.8(2); Mn3RhGe, 200 K less 240 K: 2.180(11) and k = 0.05995(6), from the full pattern 2.224(17) and 0.06006(9). The change of the cell, found from the lines alone, is that of the refined cells: -0.215 and -0.211 %, -0.075 and -0.074 % |
 | Cell and modulation vectors of peak lists; propagation vectors of powders | simulated peaks with noise and strangers; Jana2020's indexing example; MnWO4 and DyMn6Ge6 |
 | Probability maps and potentials | numerical Fourier transforms; Monte Carlo displacements |
 | Local symmetry of molecules, icosahedral groups too | the group acting on the refined molecule; finite differences |
@@ -425,6 +439,10 @@ G(r) made from measured data by `total-scattering`, on an absolute scale:
 | SrTiO3 at 5 K, F(Q) of ISIS: correlation with the published G(r); density (atoms/A^3) | 1; 0.08450 | 0.99996; 0.08450 |
 | GaPO4, S(Q) of ISIS: correlation with the published G(r) | 1 | 1.0000 |
 
+What `refine` says at its end: counts drawn with mu R = 0.8 and refined without give three negative U and the sentence on absorption, and none of it with the right mu R; the mu R that goes with a shift of all U
+(Hewat 1979) agrees within 3 % with a cylinder integrated point by point; lines of a second phase drawn broader or sharper than in the model are named, and with the right width they are not. mu R from
+mass and can: vanadium by hand from its cross-sections, 1 %.
+
 Checks of a fit by `fit-check`:
 
 | Check | Should be | Aperiodic |
@@ -526,6 +544,25 @@ Then measured data, which are not in the repository. Roughnesses and thicknesses
 - Started 160 A off and with a wrong density, `--search` found the SiO2 film from three different seeds; without it the fit stayed in a wrong minimum.
 - No open measured data with polarised neutrons were at hand. A simulated iron film with 3 % noise, started from wrong values, came back as 249.98(4) A (250),
   4.603(5) (4.6) and 24.96(4) degrees (25), goodness of fit 1.01.
+
+## Against published papers with open data
+
+Measured patterns that the authors gave away, refined from the beginning with projects written here; the steps are in [`examples/papers`](../examples/papers/README.md). Neutron powders of WISH, one bank each.
+
+| Structure | Number | Paper | Aperiodic |
+|---|---|---|---|
+| BiCu0.1Mn6.9O12, 600 K | O y, z | 0.3126(2), 0.1755(2) | 0.3126(2), 0.1756(2) |
+| | U of Bi (A^2) | 0.056(2) | 0.055(2) |
+| the same, 300 K, helix | third component of q | 0.0974(5) | 0.0968(2) |
+| | displacement of Bi (A) | 0.38 (table), 0.41(1) (text) | 0.36 |
+| Mn3IrSi, 300 K | Mn x, y, z | 0.1179(13), 0.2073(8), 0.4549(7) | 0.1172(7), 0.2074(5), 0.4563(5) |
+| the same, 5 K | group; moment (Bohr magnetons) | P2_13; 2.92(1) | P2_13; 2.92 |
+| Mn3RhGe, 200 K | group | P2_12_12_1.1'(00g)000s | the same |
+| | third component of k; moment | 0.0663(1); 1.8(2) | 0.0601(1); 2.22(2) |
+
+- The cells are 0.09 to 0.12 % larger than in the papers, because the scale of the times of flight is that of the headers and was not calibrated.
+- The vector of Mn3RhGe differs by far more than its esds. It changes by 0.002 per kelvin there, and the other temperatures of the same data lie on one curve with it; a different
+  temperature of 3 K would explain it. This was not settled, nor was the difference of the moments. A second solution fits almost as well.
 
 ## Structures opened from Jana
 

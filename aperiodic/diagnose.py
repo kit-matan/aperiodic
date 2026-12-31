@@ -173,6 +173,49 @@ def attempt(r, name, cycles=30):
                  float(after.get("Rwp", after.get("wR2"))), done.converged)
 
 
+def smoothed(doc):
+    """A project with waves of the occupancy where it has crenels, from the first harmonic of the
+    step: (project, labels); None if there is no crenel that a wave can stand for."""
+    said = str(doc.get("refine"))
+    done = []
+
+    def of(atoms, phase=""):
+        out = []
+        for a in atoms:
+            edges, label = np.ravel(a.get("crenel", [])), a["label"]
+            waves = [w for key in ("disp", "U_mod") for w in a.get(key, [])]
+            if len(edges) != 2 or not 0 < edges[1] < 1 or a.get("occ_mod") or "strips" in a \
+                    or any("odd" in w or "even" in w for w in waves) \
+                    or any(f"{label}.{n}" in said for n in ("x40", "delta", "t40")):
+                out.append(a)
+                continue
+            (centre, width), occ = edges, a.get("occ", 1)
+            high = 2 / np.pi * occ * np.sin(np.pi * width)
+            new = {k: v for k, v in a.items() if k != "crenel"}
+            out.append({**new, "occ": round(float(occ * width), 5), "occ_mod": [{
+                name: [round(float(high * f(2 * np.pi * centre)), 5)]
+                for name, f in (("sin", np.sin), ("cos", np.cos))}]})
+            done.append(phase + label)
+        return out
+    if "phases" in doc:
+        doc = {**doc, "phases": [{**p, "atoms": of(p["atoms"], f"{p['name']}:")}
+                                 if "atoms" in p else p for p in doc["phases"]]}
+        if done:
+            refine = dict(doc.get("refine") or {})
+            free = refine.get("free") or []
+            refine["free"] = [*free, [f"{label}.occ*" for label in done]]
+            doc["refine"] = refine
+    elif "atoms" in doc:
+        doc = {**doc, "atoms": of(doc["atoms"])}
+        if done:
+            refine = dict(doc.get("refine") or {})
+            fix = [n for n in refine.get("fix") or []
+                   if n not in {f"{label}.occ" for label in done}]
+            refine.pop("fix", None)
+            doc["refine"] = {**refine, **({"fix": fix} if fix else {})}
+    return (doc, done) if done else None
+
+
 # The differences ----------------------------------------------------------------------------
 @dataclass
 class Normal:

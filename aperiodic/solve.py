@@ -247,7 +247,7 @@ class Shared:
         spot. Reflections that the group of the extraction forbids are spots of no intensity.
         Returns it and the number of peaks."""
         if refinement.patterns[i].signed:
-            raise ValueError("a pair distribution function has no reflections")
+            raise ValueError("a powder pattern with its peaks is wanted")
         with refinement.at(refinement.patterns[i], phase):
             return cls._powder(refinement, i, phase, alike)
 

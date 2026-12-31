@@ -43,6 +43,53 @@ def plot_pattern(path, r, i, yc):
     fig.savefig(path, dpi=200)
 
 
+def plot_vector(path, search, k, way, t, chi2, patterns, near=()):
+    """chi^2 against the propagation vector along a line, and the lines of the best one on what
+    the model leaves over."""
+    n = len(patterns)
+    fig = _figure((7.5, 3 + 2.1 * n))
+    axes = fig.subplots(n + 1, 1, height_ratios=[1.3] + [1] * n)
+    i = int(np.flatnonzero(way)[0])
+    ax = axes[0]
+    ax.plot(k[i] + t * way[i], chi2 / sum(len(p.x) for p in search.parts), "C0", lw=.9)
+    ax.axvline(k[i], color="C3", lw=.8, label=f"best: {k[i]:.4f}")
+    for m, q in enumerate(near):
+        ax.axvline(q[i], color="0.45", lw=.8, ls="--" if m == 0 else ":", label=f"{q[i]:.4f}")
+    names = [f"{k[j]:.3f}".rstrip("0").rstrip(".") for j in range(3)]
+    for j in np.flatnonzero(way):
+        names[j] = "k" if j == i else ("k" if way[j] == way[i] else f"{way[j] / way[i]:.3g}k")
+    ax.set(xlabel=f"k in ({' '.join(names)})", ylabel=r"$\chi^2$ per point")
+    ax.margins(x=0)
+    ax.legend(frameon=False, loc="center left", bbox_to_anchor=(1, .5))
+    for ax, p, pat, (curve, at, height) in zip(axes[1:], search.parts, patterns, search.fitted(k)):
+        ax.plot(p.x, p.z0, color="0.55", lw=.6, label="left over")
+        ax.plot(p.x, curve, "C3", lw=.9, label="satellites")
+        on = height > 0
+        where = p.x[np.argmax(p.column(at[on]), axis=0)] if on.any() else np.zeros(0)
+        ax.plot(where, np.full(len(where), p.z0.min() - .08 * np.ptp(p.z0)), "|", color="C3", ms=5)
+        ax.set(xlabel=pat.across, ylabel="difference / $\\sigma$", title=pat.name if n > 1 else "",
+               xlim=(p.x.min(), p.x.max()))
+        ax.legend(frameon=False, loc="center left", bbox_to_anchor=(1, .5))
+    fig.savefig(path, dpi=200)
+
+
+def plot_crystal(path, H, I, sigma, Ic):
+    """Observed against calculated intensities of the reflections of a crystal."""
+    fig = _figure((5, 5))
+    ax = fig.add_subplot()
+    order = abs(H[:, 3:]).sum(axis=1)
+    for k, m in enumerate(np.unique(order)):
+        one = order == m
+        ax.errorbar(Ic[one], I[one], sigma[one], fmt="os^vD"[k % 5], ms=3, lw=.6, color=f"C{k}",
+                    label="main reflections" if m == 0 else f"satellites of order {m}")
+    top = 1.05 * max(Ic.max(), I.max())
+    ax.plot([0, top], [0, top], "k", lw=.6)
+    ax.set(xlabel="calculated intensity", ylabel="observed intensity")
+    if order.any():
+        ax.legend(frameon=False)
+    fig.savefig(path, dpi=200)
+
+
 def plot_backgrounds(path, curves):
     """(title, pattern, places, levels, curve) of each pattern, one below the other."""
     shown = curves[:8]

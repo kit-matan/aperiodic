@@ -3,7 +3,7 @@
 The [manual](manual.md) tells how, and [this page](checks.md) how each part was checked.
 
 - **Crystals**: every space group and superspace groups with up to three modulation vectors and time reversal; waves of position,
-  U, occupancy and moment, crenels, sawtooth and Legendre waves; commensurate and composite crystals; twins, HKLF 5 data, extinction,
+  U, occupancy and moment, crenels, sawtooth and Legendre waves; commensurate and composite crystals; a supercell written as a modulated structure and back; twins, HKLF 5 data, extinction,
   anharmonic displacements, multipoles for charge densities, in modulated structures too; X-rays, neutrons and electrons;
   X-ray and neutron data together for one structure; isotopes, and nuclei that absorb neutrons, with resonances that go with the wavelength.
   Everything is refined that the project does not hold, except the occupancies of full sites.
@@ -33,11 +33,12 @@ The [manual](manual.md) tells how, and [this page](checks.md) how each part was 
   restraints on bonds, angles, torsions, planes, chiral volumes and contents, also from a table of Mogul;
   molecules that spin, as density on a sphere.
 - **Without a structure**: intensities from detector images (Bruker, CBF, SMV, CrysAlis, HDF5) of crystals and twins, with cell and modulation vectors found on the
-  way; the same from peak lists, propagation vectors from powder lines, scaling and absorption
+  way; the same from peak lists, propagation vectors from powder lines or the whole pattern, scaling and absorption
   of measured intensities, `solve` for crystals, twins, powders and modulated structures, light elements told apart and hydrogens placed;
   molecules of known shape placed in the cell of a powder, and hydrogens from the geometry alone.
 - **Magnetism**: representation analysis for one or several propagation vectors, a project for each possible group, and a ranking of them by the data;
   the same for the shifts of a structural transition.
+- **Comparing models**: many projects refined side by side, with a table that says which is worth its parameters and where they differ.
 - **Results**: density maps, also of maximum entropy, probability maps and one-particle potentials, critical points of charge densities,
   distances and angles with uncertainties, bond valence sums and hydrogen bonds, along t too, cavities and channels, disordered solvent in them, layers of reciprocal space,
   absorption and dispersion against energy, simulated powder patterns, CIF with Wyckoff letters, drawings and films. Torsion angles, least-squares planes and stacked rings. Fit plots for publications, the whole refinement as one CIF with the files to repeat it,

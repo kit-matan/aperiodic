@@ -189,7 +189,7 @@ def test_scales_and_absorption_are_found_again(experiment, tmp_path, capsys):
                                           "crystal": {"faces": faces}}))])
     said = capsys.readouterr().out
     assert "3 runs" in said and "absorption by the crystal's shape" in said
-    r = [float(line.split("R_int")[1].split()[0]) for line in said.splitlines() if "R_int" in line]
+    r = [float(line.split("R_int")[1].split()[0]) for line in said.splitlines() if "R_int 0" in line]
     assert r[0] > .2 and r[1] < .85 * r[0] and r[2] < .025
     line = next(ln for ln in said.splitlines() if "errors" in ln)
     assert float(line.split("(")[2].split(" <I>")[0]) == pytest.approx(.02, abs=.004)
@@ -451,7 +451,7 @@ def test_an_xds_file(experiment, tmp_path):
 
 @pytest.mark.parametrize("change, why", [
     ({"faces": 1}, "unknown"), ({"harmonics": [20, 1]}, "harmonics"), ({"frames": -1}, "frames"),
-    ({"reject": 1}, "reject"), ({"mu": 2}, "need a 'crystal'"), ({"format": "what"}, "format"),
+    ({"reject": 1}, "reject"), ({"format": "what"}, "format"),
     ({"crystal": {"sphere": .1}, "contents": {}}, "contents")])
 def test_settings_that_make_no_sense(experiment, tmp_path, change, why):
     H, u, d, run, frame, _ = experiment
@@ -466,3 +466,59 @@ def test_the_block_goes_with_the_project(tmp_path):
     from aperiodic.project import with_paths
     doc = with_paths({**DOC, "scaling": {"file": "raw.hkl"}}, tmp_path, tmp_path / "sub")
     assert doc["scaling"]["file"] == str((tmp_path / "raw.hkl").resolve())
+
+
+def test_the_table_of_the_data(tmp_path):
+    """By shells, orders of satellites and parts, against counts and sums made here by hand."""
+    from aperiodic.data import Reflections
+    from aperiodic.scaling import halves, statistics
+    st = structure_of_a_wave(tmp_path)
+    rng = np.random.default_rng(1)
+    unique = np.array([(h, k, l, m) for h in range(-9, 10) for k in range(-9, 10) for l in range(-10, 11)
+                       for m in (-1, 0, 1)])
+    s = st.cell.stol(st.group.scattering(unique))
+    H = np.unique(st.group.representative(unique[(s < .5) & (s > 1e-9)]), axis=0)
+    keep = H[rng.random(len(H)) < .8]
+    H = np.repeat(keep, 4, axis=0)
+    signs = rng.choice([-1, 1], len(H))
+    true = np.repeat(rng.exponential(100, len(keep)), 4)
+    refl = Reflections.make(H * signs[:, None], true + rng.normal(size=len(H)), np.ones(len(H)))
+    group = np.repeat(np.arange(len(keep)), 4)
+    lines = statistics(refl, group, st)
+    rows = {line[2:17].strip(): line[17:].split() for line in lines[1:]}
+    for name, some in (("main", H[:, 3] == 0), ("order 1", H[:, 3] != 0), ("all", H[:, 0] > -99)):
+        measured, different, complete, percent, _, R_int, R_meas, half = rows[name]
+        assert (int(measured), int(different)) == (some.sum(), some.sum() // 4)
+        assert percent == "%" and 74 < float(complete) < 86
+        I = refl.I[some].reshape(-1, 4)
+        away = abs(I - I.mean(1, keepdims=True)).sum()
+        assert abs(float(R_int) - away / I.sum()) < 6e-4
+        assert abs(float(R_meas) - np.sqrt(4 / 3) * away / I.sum()) < 6e-4
+        assert float(half) > .999
+    shells = [v for k, v in rows.items() if " to " in k]
+    assert len(shells) == 8 and sum(int(v[0]) for v in shells) == len(H)
+    # pure noise has no correlation of its halves; equal signal and noise one that is known
+    noise = rng.normal(size=8000)
+    assert abs(halves(noise, np.repeat(np.arange(2000), 4))) < .08
+    signal = np.repeat(rng.normal(size=2000), 4)             # variances 1 and, of a half, 1/2
+    assert abs(halves(signal + noise, np.repeat(np.arange(2000), 4)) - 2 / 3) < .05
+
+
+def structure_of_a_wave(folder):
+    doc = {**DOC, "cell": [7, 8, 9, 90, 90, 90], "q": [0, 0, .31], "symmetry": ["-x1,-x2,-x3,-x4"],
+           "atoms": [{"label": "Ce", "element": "Ce", "x": [0, 0, 0], "U": .01}]}
+    (folder / "wave.yaml").write_text(yaml.safe_dump(doc))
+    return Project.load(folder / "wave.yaml").structure
+
+
+def test_absorption_without_a_size(experiment, tmp_path):
+    """The coefficient alone corrects nothing, but what it may do is said."""
+    from aperiodic.scaling import run as go
+    H, u, d, run, frame, _ = experiment
+    I = true_intensities(H)
+    write_measured(tmp_path / "raw.hkl", H, I, .1 * I, run, frame, u, d)
+    said = "\n".join(go(Project.load(project(tmp_path, {"file": "raw.hkl", "mu": 20})))[2])
+    assert "mu 20 1/mm, but no 'crystal'" in said and "give the size" in said
+    plain = go(Project.load(project(tmp_path, {"file": "raw.hkl"})))[0]
+    assert np.allclose(plain.refl.I, go(Project.load(project(
+        tmp_path, {"file": "raw.hkl", "mu": 20})))[0].refl.I)

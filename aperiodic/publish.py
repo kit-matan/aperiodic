@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 
 from . import archive
+from .beside import CrystalPattern
 from .cell import CELL
 from .export import contents, space_group_name
 from .geometry import Geometry
@@ -341,6 +342,8 @@ def _position(pat):
 def _pattern(block, r, i, yc, result, codes):
     pat = r.patterns[i]
     s = result.patterns[pat.name or "pattern"]
+    if isinstance(pat, CrystalPattern):
+        return _reflections(block, r, i, yc, result, codes)
     where, digits = _position(pat)
     block.item("_diffrn_radiation_probe", {"xray": "x-ray"}.get(pat.radiation, pat.radiation))
     wavelength = getattr(pat, "wavelength", None)
@@ -444,6 +447,31 @@ def _pattern(block, r, i, yc, result, codes):
     block.loop([where, *(tag for tag, _, _ in columns)], [
         [f"{x:.{digits}f}", *(f.format(c[k]) for _, c, f in columns)]
         for k, x in enumerate(pat.x)])
+
+
+def _reflections(block, r, i, Ic, result, codes):
+    """The reflections of a crystal that was refined beside powder patterns."""
+    pat = r.patterns[i]
+    s, H = result.patterns[pat.name or "pattern"], pat.data.H
+    block.item("_diffrn_radiation_probe", {"xray": "x-ray"}.get(pat.radiation, pat.radiation))
+    if pat.nominal is not None:
+        block.item("_diffrn_radiation_wavelength", pat.nominal)
+    block.item("_reflns_number_total", len(H))
+    block.item("_reflns_number_gt", s["n_observed"])
+    block.item("_reflns_threshold_expression", f"I>{pat.refinement.observed:g}\\s(I)")
+    block.item("_refine_ls_R_factor_gt", f"{s['R1']:.4f}")
+    block.item("_refine_ls_wR_factor_ref", f"{s['wR2']:.4f}")
+    if codes:
+        block.loop(["_pd_phase_id", "_pd_phase_block_id"], [[pat.phase, codes[pat.phase]]])
+    prefix = r._prefix(i)
+    block.loop(["_aperiodic_parameter_name", "_aperiodic_parameter_value"], [
+        [n[len(prefix):], number(v, result.esds[n]) if result.esds[n] > 0 else f"{v:.8g}"]
+        for n, v in result.values.items() if n.startswith(prefix)])
+    tags = ["h", "k", "l", *(f"m_{k + 1}" for k in range(H.shape[1] - 3))]
+    block.loop([f"_refln_index_{t}" for t in tags] + [
+        "_refln_F_squared_meas", "_refln_F_squared_sigma", "_refln_F_squared_calc"],
+        [[*map(int, h), f"{o:.5g}", f"{e:.3g}", f"{c:.5g}"]
+         for h, o, e, c in zip(H, pat.y, pat.sigma, Ic)])
 
 
 def _expected(pat, points, result):

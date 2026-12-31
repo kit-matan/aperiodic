@@ -528,6 +528,38 @@ def read_cif(path, bank=None):
     return found[int(bank or 1) - 1]
 
 
+# Igor ---------------------------------------------------------------------------------
+def read_igor(path, bank=None):
+    """Igor Pro's text, as the diffractometers of J-PARC write it: WAVES with the names, BEGIN, a
+    line for each point, END. The first wave is the position, then the counts and the sigma."""
+    blocks, rows = [], None
+    for ln in _lines(path):
+        word = ln.strip().upper()
+        if word.startswith("WAVES"):
+            names = re.split(r"[,\s]+", ln.strip())[1:]
+        elif word == "BEGIN":
+            rows = []
+        elif word == "END":
+            blocks.append((names, rows))
+            rows = None
+        elif rows is not None and word:
+            rows.append([float("nan") if v.upper() == "NAN" else float(v)
+                         for v in re.split(r"[,\s]+", ln.strip())])
+    blocks = [(n, r) for n, r in blocks if r and len(r[0]) >= 2]
+    if not blocks:
+        raise ValueError(f"{path}: no WAVES of positions and counts side by side")
+    k = int(bank or 1)
+    if not 1 <= k <= len(blocks):
+        raise ValueError(f"{path}: 'bank' is 1 to {len(blocks)}, a block of WAVES each")
+    names, rows = blocks[k - 1]
+    if len({len(r) for r in rows}) > 1:
+        raise ValueError(f"{path}: the lines of {', '.join(names)} differ in length")
+    rows = np.array(rows)[:, :3]
+    rows = rows[np.isfinite(rows).all(axis=1)]
+    y = rows[:, 1]
+    return rows[:, 0], y, rows[:, 2] if rows.shape[1] > 2 and rows[:, 2].any() else _poisson(y)
+
+
 # Which one ----------------------------------------------------------------------------
 def recognise(path):
     """The name of the reader for a file, from what stands in it."""
@@ -538,6 +570,8 @@ def recognise(path):
         with ZipFile(path) as box:
             return "midas" if "REtaMap/.zarray" in box.namelist() else "brml"
     text = start.decode("utf-8-sig", errors="replace")
+    if re.match(r"\s*IGOR\b", text):
+        return "igor"
     for name, pattern in (("xrdml", r"<xrdMeasurements"), ("ras", r"^\*RAS_"),
                           ("gsas", r"^BANK +\d+ +\d+"), ("cif", r"^data_\S*\s"),
                           ("uxd", r"^_FILEVERSION|^_2THETA|^_STEPSIZE")):
@@ -561,7 +595,7 @@ def read_auto(path, bank=None, tof=False):
 
 READERS = {"auto": read_auto, "xy": read_xy, "gsas": read_gsas, "steps": read_steps,
            "d1a": read_d1a, "xrdml": read_xrdml, "ras": read_ras, "uxd": read_uxd,
-           "raw": read_raw, "brml": read_brml, "midas": read_midas,
+           "raw": read_raw, "brml": read_brml, "midas": read_midas, "igor": read_igor,
            "cif": read_cif}
 
 

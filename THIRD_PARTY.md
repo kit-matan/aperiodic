@@ -14,6 +14,7 @@ Aperiodic itself is under the licence in [LICENSE](LICENSE). These files hold ta
 | `examples/pbso4/*.gsa`, `tests/data/pbso4_gsas2_*.json` | Test patterns of [GSAS-II](https://github.com/AdvancedPhotonSource/GSAS-II) with shifted angles, as told [there](examples/pbso4/README.md), and results of GSAS-II for them | [licence of GSAS-II](examples/pbso4/GSAS-II_LICENSE) |
 | `examples/gsas2` | Data of the [tutorials of GSAS-II](https://github.com/AdvancedPhotonSource/GSAS-II-tutorials); the projects were written for this program | [licence of GSAS-II](examples/gsas2/GSAS-II_LICENSE) |
 | `examples/fullprof/pbso4.dat` | The neutron pattern of `examples/pbso4` in another format | [licence of GSAS-II](examples/pbso4/GSAS-II_LICENSE) |
+| `examples/papers/*/*.gss` | Neutron powder patterns of WISH from two records on Zenodo, https://doi.org/10.5281/zenodo.10026585 and https://doi.org/10.5281/zenodo.3749292; the papers are named [there](examples/papers/README.md) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `examples/shelx` | Jobs of SHELXL from nine records on Zenodo; authors, titles and DOIs are [there](examples/shelx/README.md) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
 `aperiodic/orbitals.npz` and `aperiodic/radial.npz` were calculated for this program, and the structures in `tests/jana2020` were written for its tests.

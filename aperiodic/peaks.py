@@ -714,7 +714,7 @@ def find_k(d, cell, sigma=None, centring="P", step=0.02, best=10, special=True):
         thirds = [0, .5, 1 / 3, -1 / 3, .25, -.25, 2 / 3, 1, .75]
         mesh = np.r_[mesh, list(itertools.product(thirds, repeat=3))]
     rotations = lattice_rotations(np.linalg.inv(np.array(unit.orth.mat)).T)
-    mesh = _asymmetric(mesh, rotations)
+    mesh = _asymmetric(mesh, rotations, centring == "P")
     # how far the nearest satellite may lie: no closer than the lines are measured
     floor = 2e-4 if sigma is None else float(np.mean(sigma))
 
@@ -799,15 +799,21 @@ def _allowed(hkl, centring):
     return rule[centring] % 2 == 0
 
 
-def _asymmetric(mesh, rotations):
-    """One vector of each set the lattice's rotations (and -1) turn into each other."""
-    best = np.full(len(mesh), -np.inf)
+def _asymmetric(mesh, rotations, primitive=False):
+    """One vector for each set that the lattice's rotations (and -1) turn into each other, and in a
+    primitive lattice also those that differ by whole vectors."""
+    best, kept = np.full(len(mesh), -np.inf), np.array(mesh, float)
     weights = np.array([1.0, np.pi, np.pi**2])
     for R in rotations:
         for s in (1, -1):
-            best = np.maximum(best, np.round(mesh @ (s * R).T, 9) @ weights)
-    keep = np.round(mesh, 9) @ weights >= best - 1e-9
-    return np.unique(np.round(mesh[keep], 12), axis=0)
+            turned = mesh @ (s * R).T
+            if primitive:
+                turned = turned - np.ceil(turned - .5 - 1e-9)
+            size = np.round(turned, 9) @ weights
+            better = size > best + 1e-9
+            best[better], kept[better] = size[better], turned[better]
+    _, first = np.unique(np.round(kept, 8), axis=0, return_index=True)
+    return kept[np.sort(first)]
 
 
 def _same(k, u, rotations, centring, within=.004):

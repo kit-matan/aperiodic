@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from .beside import powders
 from .pairs import InPairs, Neighbours
 from .pattern import InPattern, TofPattern
 from .powder import PowderRefinement
@@ -72,7 +73,9 @@ class Simulation:
         self.project, self.limits, self.step = project, limits, step
         if step is not None and not step > 0 or limits and not limits[0] < limits[1]:
             raise ValueError("the range must rise and the step be positive")
-        patterns = project.patterns(self._points)
+        patterns = powders(project.patterns(self._points))
+        if not patterns:
+            raise ValueError("there is no powder pattern to simulate")
         phases = project.phases
         if measured is not None:
             phases[0].lebail = True

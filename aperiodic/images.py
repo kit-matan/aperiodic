@@ -178,6 +178,14 @@ def _bruker_image(path, head=None, size=None):
     return image if slope == [1, 0] else image * slope[0] + slope[1]
 
 
+def _value(word):
+    """A number, or the word itself: '8.5.0.27' is the version of a program."""
+    try:
+        return float(word) if re.match(r"[-+.\d]", word) else word
+    except ValueError:
+        return word
+
+
 def _bruker(files):
     """The angles are Bruker's: the crystal is turned by phi about z, tilted by chi about the
     beam (x) and turned by omega about z, the first two left-handed; the detector swings by
@@ -185,8 +193,7 @@ def _bruker(files):
     fixed on the peak list SAINT wrote for a kappa diffractometer, to 0.35 pixels; SAINT's own
     orientation matrix comes back from it, and with it the hand of the crystal."""
     head, size = _bruker_header(files[0])
-    v = {k: [float(x) if re.fullmatch(r"[-+.\deE]+", x) and x not in "-+." else x for x in w]
-         for k, w in head.items()}
+    v = {k: [_value(x) for x in w] for k, w in head.items()}
     swing, omega, phi, chi = v["ANGLES"][:4]
     which = int(v["AXIS"][0])
     step = v.get("INCREME", v["RANGE"])[0]
@@ -202,7 +209,9 @@ def _bruker(files):
     per_cm = numbers[0] if numbers and numbers[0] > 0 else 0
     if not per_cm:
         raise ValueError(f"{files[0]}: its header does not state the size of a pixel")
-    pixel = 10 / (per_cm * max(rows, columns) / 512)    # stated for 512 pixels
+    # stated for 512 pixels: a side of 1024 has them halved, one of 768 only has more of them
+    side = max(rows, columns)
+    pixel = 10 / (per_cm * (side // 512 if side >= 512 else side / 512))
     distance = 10 * (v["DISTANC"][1] if len(v["DISTANC"]) > 1 else
                      v["DISTANC"][0] + (numbers[1] if len(numbers) > 1 else 0))
     cx, cy = v["CENTER"][:2]

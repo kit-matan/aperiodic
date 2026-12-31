@@ -370,6 +370,11 @@ class Structure:
             _turned_strips(atom.strips, op)
 
     @staticmethod
+    def share(atom):
+        """How much of the internal space the crenel of the atom leaves to it, 1 without one."""
+        return float(np.prod(atom.edges[Structure.limits(atom), 1]))
+
+    @staticmethod
     def limits(atom):
         """The numbers of the strips that limit the atom or carry polynomials. With several
         modulation vectors a strip of width 1 is none."""
@@ -1228,24 +1233,25 @@ class Structure:
                     dM[:, a] += D
         return FN, FM, dN, dM, [(*k, v) for k, v in others.items()]
 
-    def intensity(self, H, derivatives=False, by=None, waves=None):
+    def intensity(self, H, derivatives=False, by=None, waves=None, moments=True):
         """|FN|^2 + |FM_perp|^2 for an unpolarised beam, and its derivatives: by all parameters, or
         by those whose shifts the columns of the matrix `by` give. `waves`: see
-        `structure_factors`."""
+        `structure_factors`. Without `moments` it is that of the nuclei alone."""
         if self.atoms and all(self._compiled(a) for a in self.atoms):
-            return self._fast_intensity(self.group.whole(H).astype(int), derivatives, by, waves)
+            return self._fast_intensity(self.group.whole(H).astype(int), derivatives, by, waves,
+                                        moments)
         FN, FM, dN, dM = self.structure_factors(H, derivatives, waves=waves)
         value = abs(FN) ** 2
         grad = 2 * (FN.conj()[:, None] * dN).real if derivatives else None
-        if FM is not None:
+        if FM is not None and moments:
             value = value + (abs(FM) ** 2).sum(1)
             if derivatives:
                 grad = grad + 2 * np.einsum("na,nap->np", FM.conj(), dM).real
         return value, grad if by is None or not derivatives else grad @ by
 
-    def _fast_intensity(self, H, derivatives, by, waves=None):
+    def _fast_intensity(self, H, derivatives, by, waves=None, moments=True):
         self._allowed(H)
-        with_m = self.magnetic and self.radiation == "neutron"
+        with_m = self.magnetic and self.radiation == "neutron" and moments
         first = np.cumsum([0] + [len(a.names) for a in self.atoms]).tolist()
         crystal = self._crystal(list(zip(range(len(self.atoms)), self.atoms, first)), H,
                                 self.cell.stol(self.group.scattering(H)), first[-1], derivatives,

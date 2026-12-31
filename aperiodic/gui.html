@@ -574,6 +574,7 @@ function showPattern(m, p, k) {
     if (!p.pairs && !("profile" in p)) Object.assign(p, POWDER);
     showModel(); });
   const gone = el("button", {textContent: "Remove pattern", onclick: () => { m.patterns.splice(k, 1); alter(); showModel(); }});
+  if (p.crystal) return box("Crystal " + (p.name || k + 1), line(field("name", p, "name", {size: 10}), el("span", {textContent: "reflections of a crystal of " + p.crystal + "; its data and settings are in the project file"}), gone));
   if (p.pairs) return box("Pattern " + (p.name || k + 1), line(field("name", p, "name", {size: 10}), field("file", p, "file", {list: "files", size: 26}, "columns r, G(r) and its uncertainty"),
     field("radiation", p, "radiation", {options: ["xray", "neutron"]}), field("range used", p, "limits", {size: 12}, "two distances in Å; empty: all"), kind), gap(),
     line(field("Qmin (1/Å)", p, "qmin", {size: 6}, "where the measurement began; empty: at 0"), field("Qmax (1/Å)", p, "qmax", {size: 6}, "where the Fourier transform ended; empty: what the file says"), field("Qdamp (1/Å)", p, "qdamp", {size: 8}, "resolution: how G(r) fades with r"),

@@ -4,6 +4,7 @@ import io
 import json
 from pathlib import Path
 import re
+import sys
 
 import numpy as np
 import pytest
@@ -360,3 +361,27 @@ def test_a_long_command_becomes_a_job(client):
     assert json.loads(words(client.call("job", number=first["job"])))["status"] == "completed"
     again = json.loads(words(client.call("run", arguments=["refine", "job.yaml"], wait=0.01)))
     client.call("job", number=again["job"], stop=True)
+
+
+def test_text_that_is_not_yaml_is_told_with_its_line_by_every_command(tmp_path, capsys):
+    """A title with a colon in it, which YAML takes for a second key."""
+    bad = tmp_path / "bad.yaml"
+    bad.write_text("title: Mn3IrSi, the crystal alone: no moments\ncell: [4, 4, 4, 90, 90, 90]\n")
+    for command in ("refine", "distances", "export"):
+        extra = ["cif"] if command == "export" else []
+        assert main([command, str(bad), *extra]) == 2
+        said = capsys.readouterr().err
+        assert "line 1" in said and "not YAML" in said and "quotes" in said
+    answer = asked(capsys, "refine", bad)
+    assert answer["status"] == "error" and "line 1" in answer["errors"][0]["message"]
+
+
+def test_a_package_that_is_missing_is_named_with_what_to_install(tmp_path, capsys, monkeypatch):
+    """Not every installation has the packages that only some commands need."""
+    file = tmp_path / "job.yaml"
+    asked(capsys, "init", file, "--example", "magnetic")
+    monkeypatch.setitem(sys.modules, "spglib", None)
+    assert main(["spin", str(file)]) == 2
+    assert "pip install spglib irreptables" in capsys.readouterr().err
+    answer = asked(capsys, "spin", file)
+    assert answer["status"] == "error" and "spglib" in answer["errors"][0]["message"]

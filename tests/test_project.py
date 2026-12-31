@@ -145,3 +145,31 @@ def test_bare_sign_and_ionic_charge():
     assert scattering_factor("O2-", 0.0).real == pytest.approx(10, abs=0.02)
     with pytest.raises(ValueError):
         scattering_factor("Fe9+", 0.0)
+
+
+@pytest.mark.parametrize("cos, want", [
+    ([0, 0, 3.], "3.000 to 3.000 muB from place to place, root mean square 3.000"),
+    ([0, 0, 0.], "0.000 to 3.000 muB from place to place, root mean square 2.121")])
+def test_the_log_tells_how_large_a_modulated_moment_is(tmp_path, capsys, cos, want):
+    """A helix has one size everywhere; a sine has 1/sqrt 2 of its largest on average. The mean
+    moment alone, zero in both, would look like no moment at all."""
+    doc = {"cell": [5, 6, 7], "q": [0, 0.2871, 0], "symmetry": ["x1,x2,x3,x4"],
+           "radiation": "neutron", "atoms": [
+               {"label": "Fe1", "element": "Fe", "ion": "Fe3+", "x": [0, 0, 0], "U": .01,
+                "moment": [0, 0, 0], "moment_mod": [{"sin": [3., 0, 0], "cos": cos}]}]}
+    dump(doc, tmp_path / "a.yaml")
+    assert main(["check", str(tmp_path / "a.yaml")]) == 0
+    assert want in " ".join(capsys.readouterr().out.split())
+
+
+@pytest.mark.parametrize("value, right", [(.1, True), (0, False), (2, False), ("low", False)])
+def test_where_a_refinement_may_stop_is_a_setting(project, value, right):
+    doc = {**document(), "refine": {**document()["refine"], "tolerance": value}}
+    dump(doc, project)
+    p = Project.load(project)
+    data = p.reflections()[0]
+    if right:
+        assert p.refinement(data).tolerance == value
+    else:
+        with pytest.raises(ValueError, match="'tolerance' is the largest shift"):
+            p.refinement(data)

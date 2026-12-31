@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 
 from . import answers, handbook
 
@@ -112,11 +113,15 @@ def manual(args):
     if args.titles:
         print("\n".join(s.path for s in found))
     else:
-        exact = found[0].title.lower() == " ".join(args.words).lower()
-        shown = found if exact else found[:3]
+        asked = " ".join(args.words).lower()
+        shown = found[:3]
+        if found[0].title.lower() == asked:      # with what stands below it, and, of a command,
+            shown = [s for s in found if asked in s.path.lower().split(" > ")]      # its use
+            shown += [s for s in found if s not in shown and re.search(
+                rf"aperiodic {re.escape(asked)}(?![\w-])", s.text)][:3]
         print(handbook.printed(shown, answers.LONGEST - 2000))
         if len(found) > len(shown):
-            print("Also in: " + "; ".join(s.path for s in found[3:15]))
+            print("Also in: " + "; ".join([s.path for s in found if s not in shown][:12]))
     return 0
 
 

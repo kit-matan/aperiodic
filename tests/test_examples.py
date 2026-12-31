@@ -96,3 +96,24 @@ def test_values_beyond_all_numbers_are_an_error_and_no_crash(tmp_path, capsys):
     project.write_text(yaml.safe_dump(doc), encoding="utf-8")
     assert main(["lines", str(project), "-o", str(tmp_path / "out")]) == 2
     assert "not finite numbers" in capsys.readouterr().err
+
+
+# how near the numbers of a published paper have to come: about three of the larger esd
+@pytest.mark.parametrize("folder, project, paper", [
+    ("bimn7o12", "cubic", {"cubic:O.y": (0.3126, 0.0006), "cubic:O.z": (0.1755, 0.0006),
+                           "cubic:Bi.Uiso": (0.056, 0.006), "Rwp": (0.07, 0.003)}),
+    ("bimn7o12", "helix", {"helix:q3": (0.0974, 0.0015), "Rwp": (0.066, 0.003)}),
+    ("mn3irsi", "magnetic_5K", {"Mn3IrSi:Mn.mx": (1.51, 0.15), "Mn3IrSi:Mn.my": (1.8, 0.5),
+                                "Mn3IrSi:Mn.mz": (-1.8, 0.45), "Rwp": (0.0711, 0.005)}),
+    ("mn3rhge", "helix_200K", {"M": (1.8, 0.6), "Rwp": (0.0769, 0.003)}),
+])
+def test_published_papers(folder, project, paper, tmp_path, monkeypatch, capsys):
+    shutil.copytree(EXAMPLES / "papers" / folder, tmp_path / "job")
+    monkeypatch.chdir(tmp_path / "job")
+    assert main(["refine", project + ".yaml", "--json"]) == 0
+    answer = json.loads(capsys.readouterr().out)
+    assert answer["status"] == "completed"
+    found = {"Rwp": answer["data"]["Rwp"],
+             **{k: v["value"] for k, v in answer["data"]["parameters"].items()}}
+    for name, (value, near) in paper.items():
+        assert abs(found[name] - value) < near, name

@@ -1,0 +1,72 @@
+title: BiCu0.1Mn6.9O12 at 300 K, helical electric dipoles
+phases:
+  - name: helix
+    cell: [10.52, 10.52, 6.52, 90, 90, 120]
+    q: [0, 0, 0.0974]
+    symmetry:
+      - x1+2/3,x2+1/3,x3+1/3,x4
+      - -x2,x1-x2,x3,x4+2/3
+    mmax: 2
+    atoms:
+      - {label: Bi, element: Bi, x: [0, 0, 0], U: 0.02, disp: [{sin: [0.0116, 0.0232, 0], cos: [-0.0201, 0, 0]}]}
+      - {label: Mn1, element: Mn, x: [0.5, 0, 0], U: 0.01, occ: 0.9667, disp: [{sin: [0.001, 0, 0], cos: [0, 0, 0]}]}
+      - {label: Cu1, element: Cu, x: [0.5, 0, 0], U: 0.01, occ: 0.0333, disp: [{sin: [0.001, 0, 0], cos: [0, 0, 0]}]}
+      - {label: Mn2, element: Mn, x: [0.5, 0, 0.5], U: 0.01, disp: [{sin: [0.001, 0, 0], cos: [0, 0, 0]}]}
+      - {label: Mn3, element: Mn, x: [0, 0, 0.5], U: 0.01, disp: [{sin: [0.001, 0.002, 0], cos: [-0.0017, 0, 0]}]}
+      - {label: O1, element: O, x: [0.2215, 0.2615, 0.098], U: 0.01, disp: [{sin: [0.001, 0, 0], cos: [0, 0, 0]}]}
+      - {label: O2, element: O, x: [-0.2215, -0.2615, -0.098], U: 0.01, disp: [{sin: [0.001, 0, 0], cos: [0, 0, 0]}]}
+      - {label: O3, element: O, x: [0.681, 0.183, 0.0055], U: 0.01, disp: [{sin: [0.001, 0, 0], cos: [0, 0, 0]}]}
+      - {label: O4, element: O, x: [-0.681, -0.183, -0.0055], U: 0.01, disp: [{sin: [0.001, 0, 0], cos: [0, 0, 0]}]}
+patterns:
+  - name: b5
+    file: 300K.gss
+    radiation: neutron
+    two_theta: 152.911
+    background: 8
+    limits: [13000, 100000]
+    profile: {difC: 20752.1, alpha0: 0, alpha1: 0.0666, beta0: 0.00508, beta1: 0.00449, sig1: 41, gam1: 8}
+refine:
+  cycles: 40
+  links:
+    - {target: "helix:Bi.ys1", source: "helix:Bi.xs1", factor: 2}
+    - {target: "helix:Cu1.Uiso", source: "helix:Mn1.Uiso"}
+    - {target: "helix:Mn2.Uiso", source: "helix:Mn1.Uiso"}
+    - {target: "helix:Mn3.Uiso", source: "helix:Mn1.Uiso"}
+    - {target: "helix:O2.Uiso", source: "helix:O1.Uiso"}
+    - {target: "helix:O3.Uiso", source: "helix:O1.Uiso"}
+    - {target: "helix:O4.Uiso", source: "helix:O1.Uiso"}
+    - {target: "helix:Cu1.xs1", source: "helix:Mn1.xs1"}
+    - {target: "helix:Cu1.ys1", source: "helix:Mn1.ys1"}
+    - {target: "helix:Cu1.zs1", source: "helix:Mn1.zs1"}
+    - {target: "helix:Cu1.xc1", source: "helix:Mn1.xc1"}
+    - {target: "helix:Cu1.yc1", source: "helix:Mn1.yc1"}
+    - {target: "helix:Cu1.zc1", source: "helix:Mn1.zc1"}
+    - {target: "helix:Cu1.x", source: "helix:Mn1.x"}
+    - {target: "helix:Cu1.y", source: "helix:Mn1.y"}
+    - {target: "helix:Cu1.z", source: "helix:Mn1.z"}
+    - {target: "helix:O2.xs1", source: "helix:O1.xs1"}
+    - {target: "helix:O2.ys1", source: "helix:O1.ys1"}
+    - {target: "helix:O2.zs1", source: "helix:O1.zs1"}
+    - {target: "helix:O2.xc1", source: "helix:O1.xc1"}
+    - {target: "helix:O2.yc1", source: "helix:O1.yc1"}
+    - {target: "helix:O2.zc1", source: "helix:O1.zc1"}
+    - {target: "helix:O2.x", source: "helix:O1.x", factor: -1}
+    - {target: "helix:O2.y", source: "helix:O1.y", factor: -1}
+    - {target: "helix:O2.z", source: "helix:O1.z", factor: -1}
+    - {target: "helix:O4.xs1", source: "helix:O3.xs1"}
+    - {target: "helix:O4.ys1", source: "helix:O3.ys1"}
+    - {target: "helix:O4.zs1", source: "helix:O3.zs1"}
+    - {target: "helix:O4.xc1", source: "helix:O3.xc1"}
+    - {target: "helix:O4.yc1", source: "helix:O3.yc1"}
+    - {target: "helix:O4.zc1", source: "helix:O3.zc1"}
+    - {target: "helix:O4.x", source: "helix:O3.x", factor: -1}
+    - {target: "helix:O4.y", source: "helix:O3.y", factor: -1}
+    - {target: "helix:O4.z", source: "helix:O3.z", factor: -1}
+  free:
+    - ["b[0-9]*", "helix:scale"]
+    - ["helix:a", "helix:c"]
+    - ["helix:q3", "helix:Bi.xs1"]
+    - ["sig1", "gam1", "helix:*.Uiso"]
+    - ["helix:O1.xs1", "helix:O1.ys1", "helix:O1.zs1", "helix:O1.xc1", "helix:O1.yc1", "helix:O1.zc1", "helix:O3.xs1", "helix:O3.ys1", "helix:O3.zs1", "helix:O3.xc1", "helix:O3.yc1", "helix:O3.zc1"]
+    - ["helix:Mn1.xs1", "helix:Mn1.ys1", "helix:Mn1.zs1", "helix:Mn1.xc1", "helix:Mn1.yc1", "helix:Mn1.zc1", "helix:Mn2.xs1", "helix:Mn2.ys1", "helix:Mn2.zs1", "helix:Mn2.xc1", "helix:Mn2.yc1", "helix:Mn2.zc1", "helix:Mn3.xs1", "helix:Mn3.ys1"]
+    - ["helix:O1.x", "helix:O1.y", "helix:O1.z", "helix:O3.x", "helix:O3.y", "helix:O3.z"]

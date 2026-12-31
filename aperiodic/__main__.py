@@ -31,10 +31,12 @@ from .friedel import better_weights, by_quotients
 from .geometry import Geometry
 from .model import with_tensors
 from .neutrons import scattering_length
-from .moments import domain_laws, largest_moment, of_crystal, of_powder
+from .arrangements import ALIKE as SAME, Arrangement
+from .beside import powders
+from .moments import domain_laws, largest_moment, moment_sizes, of_crystal, of_powder
 from .plots import (plot_backgrounds, plot_calibration, plot_distances, plot_folded, plot_layer,
-                    plot_lines, plot_path, plot_pattern, plot_plane, plot_profile, plot_series,
-                    plot_simulation, plot_stack, plot_superspace, plot_valences)
+                    plot_crystal, plot_lines, plot_path, plot_pattern, plot_plane, plot_profile,
+                    plot_series, plot_simulation, plot_stack, plot_superspace, plot_valences)
 from .project import (TIES, PowderProject, Project, dump, from_shelx, listing, number,
                       other_hand, solved_document, subgroup_document, unsolved, with_paths, write_cif,
                       write_powder_cif)
@@ -56,6 +58,7 @@ from .figure_commands import add as add_plot_command
 from .publish_commands import add as add_publish_command
 from .tables_commands import add as add_tables_command
 from .script_commands import add as add_steps_command
+from .ranking_commands import add as add_rank_command
 from .group_commands import add as add_group_command
 from .phonon_commands import add as add_phonon_command
 from .section_commands import add as add_section_command
@@ -119,8 +122,10 @@ def show_model(st, title):
               + (f"Wyckoff {letters[k]}  " if letters[k] else "")
               + (f"subsystem {a.subsystem}  " if st.subsystems else "") +
               f"x = {np.round(a.x, 5).tolist()}"
-              + (f"  moment {np.round(a.moment, 3).tolist()} muB" if a.magnetic else "")
+              + (f"  {'mean ' if len(a.moment_mod) else ''}moment "
+                 f"{np.round(a.moment, 3).tolist()} muB" if a.magnetic else "")
               + (f"  modulation: {', '.join(kinds)}" if kinds else "")
+              + (f"; the moment is {moment_range(st, a)}" if len(a.moment_mod) else "")
               + (f"  anharmonic, {100 * st.negative_share(k):.1f} % of its density is negative"
                  if len(a.anharmonic) else "")
               + (f"  multipoles, charge {a.multipole.charge:+.3f}" if a.multipole else "")
@@ -187,9 +192,19 @@ def _hkl(h):
 
 def show_patterns(r, statistics):
     for pat, (name, s) in zip(r.patterns, statistics.items()):
+        if "crystal" in s:
+            print(f"{name}: a crystal of {pat.phase}, {pat.radiation}, {len(pat.x)} reflections, "
+                  f"{s['n_observed']} of them observed; R1 {s['R1']:.4f}, wR2 {s['wR2']:.4f}, "
+                  f"S {s['goof']:.2f}")
+            if len(s["by_order"]) > 1:
+                print("  " + ", ".join(f"m {m}: {v['n']} reflections, R1 {v['R1']:.4f}"
+                                       for m, v in s["by_order"].items()))
+            continue
         print(f"{name}: {pat.radiation}, {len(pat.x)} points {pat.x[0]:g}-{pat.x[-1]:g} {pat.unit}; "
               f"Rwp {s['Rwp']:.4f}, Rp {s['Rp']:.4f}, background-corrected Rwp {s['cRwp']:.4f}, "
               f"Durbin-Watson d {s['durbin_watson']:.2f}")
+        if "difference" in s:
+            show_difference(pat, s["difference"])
         for phase, v in s["phases"].items():
             told = [] if "R_Bragg" not in v else [f"{v['reflections']} reflections",
                                                   f"R_Bragg {v['R_Bragg']:.4f}"]
@@ -207,6 +222,18 @@ def show_patterns(r, statistics):
                       f"{_hkl(b)}")
 
 
+def show_difference(pat, d):
+    print("  a difference: " + "; ".join(pat.difference.told(pat.unit)))
+    print(f"  R factors are those of the magnetic part alone; the misfit is {d['rms_misfit']:.2f} "
+          f"esds on average, and {d['rms_without_moments']:.2f} without any moment")
+    if abs(d["asked"] - d["times"]) > max(.02 * d["times"], 5 * d["asked_esd"]):
+        said = (f"{pat.name or 'the difference'}: the nuclear lines vanish best with "
+                f"{d['asked']:.3f} times {d['file']}, not {d['times']:g}: were both measured for "
+                "the same time? (magnetic intensity on top of nuclear lines does the same)")
+        print("  " + said)
+        answers.warn(said)
+
+
 def refine_powder(args, p):
     for ph in p.phases:
         show_model(ph.structure, ph.name + (" (Le Bail)" if ph.lebail else ""))
@@ -221,13 +248,13 @@ def refine_powder(args, p):
     show_patterns(r, res.patterns)
     show_values(res, r.ridden())
     note_patterns(r, res.patterns)
-    note_fit(r, res, {ph.name: ph.structure for ph in r.phases if not ph.lebail})
     for ph in r.phases:
         if not ph.lebail and not ph.stacked:
             show_charges(ph.structure)
         if ph.texture is not None:
             J, esd = r.texture_index(ph)
             print(f"{ph.name}: texture index J {number(J, esd) if esd else f'{J:.3f}'}")
+    note_fit(r, res, {ph.name: ph.structure for ph in r.phases if not ph.lebail})
     print("wrote " + ", ".join(write_powder(p, r, res, output_name(args), args.plot)))
     return 0 if res.converged else 1
 
@@ -246,6 +273,14 @@ def write_powder(p, r, res, out, plot=False):
         yc = r.yc[start:start + len(pat.x)]
         start += len(pat.x)
         base = f"{out}_{pat.name}" if len(r.patterns) > 1 else str(out)
+        if hasattr(pat, "table"):
+            written.append(f"{base}.hkl.txt")
+            np.savetxt(written[-1], pat.table(yc), fmt="%d " * pat.data.H.shape[1] + "%.6g %.6g %.6g",
+                       header="indices, observed and calculated intensity, sigma")
+            if plot:
+                written.append(f"{base}.png")
+                plot_crystal(written[-1], pat.data.H, pat.y, pat.sigma, yc)
+            continue
         written.append(f"{base}.profile.txt")
         np.savetxt(written[-1], np.column_stack([pat.x, pat.y, yc, pat.background_curve(),
                                                  pat.sigma]),
@@ -425,8 +460,6 @@ def refine(args):
         if not p.phases:
             raise ValueError("this project has no phase: `lines` fits it, and `cell` finds one")
         return refine_powder(args, p)
-    if args.plot:
-        raise ValueError("--plot is for powder patterns")
     if args.anisotropic:
         p = Project(with_tensors(p.doc, p.structure.cell, args.anisotropic), p.folder)
     st = p.structure
@@ -481,11 +514,14 @@ def refine(args):
     answers.note(sets=res.sets, by_order={str(m): v for m, v in res.by_order.items()},
                  outliers_left_out=len(r.outlying))
     extra = []
+    if args.plot:
+        extra.append(f"{output_name(args)}.png")
+        plot_crystal(extra[0], r.data.H, r.data.I, r.data.sigma, res.Ic)
     if rounds:
         from .hirshfeld import save
-        extra = [f"{output_name(args)}_densities.npz"]
-        save(extra[0], p.structure)
-        path = Path(extra[0]).resolve()
+        extra.append(f"{output_name(args)}_densities.npz")
+        save(extra[-1], p.structure)
+        path = Path(extra[-1]).resolve()
         p.doc["hirshfeld"] = {**(p.doc["hirshfeld"] if isinstance(p.doc["hirshfeld"], dict) else {}),
                               "file": path.name if path.parent == Path(p.folder).resolve() else str(path)}
     print("wrote " + ", ".join(write_crystal(p, r, res, output_name(args), data) + extra))
@@ -723,6 +759,17 @@ def difference_density(r):
     return found[1]
 
 
+def place_of(items, one):
+    """Where an object stands in a list; `index` would compare the arrays in it."""
+    return next(k for k, item in enumerate(items) if item is one)
+
+
+def moment_range(structure, atom):
+    sizes = moment_sizes(structure, atom)
+    return (f"{sizes.min():.3f} to {sizes.max():.3f} muB from place to place, "
+            f"root mean square {np.sqrt((sizes**2).mean()):.3f}")
+
+
 def pick(items, name, what):
     """The item called `name`, or the only one."""
     if name is None:
@@ -779,7 +826,7 @@ def _amplitudes(p, phase=None, pattern=None, data=None):
         phase = ordinary_phase(r.phases, phase)
         pattern = pick([pat for pat in r.patterns if phase in r.phases_in(pat)
                         and not pat.signed], pattern, "pattern")
-        return phase.structure, powder_amplitudes(r, r.patterns.index(pattern), phase)
+        return phase.structure, powder_amplitudes(r, place_of(r.patterns, pattern), phase)
     r = chosen_set(p, p.refinement(p.reflections()[0]), data)
     return p.structure, crystal_amplitudes(r)
 
@@ -1285,15 +1332,22 @@ def note_patterns(r, statistics):
 
 
 def note_fit(r, res, structures):
-    """The result of a refinement for a program, with what to look at first."""
+    """What to look at first in a refinement, and its result for a program."""
     if not answers.wanted():
+        said = "the data do not determine", "the refinement has not converged"  # and `ended at its bound`
+        doubts = [d for d in review.doubts_after(res, structures, r=r)
+                  if not d.startswith(said) and "ended at its bound" not in d]
+        if doubts:
+            print("look at this first:")
+        for d in doubts:
+            print(f"  - {d}")
         return
     answers.note(converged=res.converged, cycles=res.cycles, **{
         k: getattr(res, k) for k in ("R1", "wR2", "Rwp", "Rp", "Rexp", "n_observed")
         if hasattr(res, k)}, S=res.goof, n_data=res.n_data, n_parameters=res.n_parameters,
         largest_shift_over_esd=res.max_shift, parameters=review.parameters(r, res),
         at_bounds=res.at_bounds, undetermined=res.singular)
-    answers.warn(*review.doubts_after(res, structures, review.hang_together(r)))
+    answers.warn(*review.doubts_after(res, structures, review.hang_together(r), r))
 
 
 def simple(z):
@@ -1442,6 +1496,16 @@ def magnetic(args):
             raise ValueError("--solve is the number of starts of each group")
         if lost:
             raise ValueError(f"name the ion for the form factor: --atoms {lost[0]}=Fe3+")
+    kinds = args.waves or ["free"]
+    if args.waves and args.solve is None:
+        raise ValueError("--waves needs --solve")
+    if args.within is None:
+        args.within = 5.0
+    elif args.solve is None:
+        raise ValueError("--within needs --solve")
+    elif args.within < 0:
+        raise ValueError("--within is a percentage of chi^2")
+    written = 0
     if folder:
         folder.mkdir(parents=True, exist_ok=True)
         taken = [n for n in (folder / f"magnetic_{prefix}{s.name}.yaml"
@@ -1482,20 +1546,25 @@ def magnetic(args):
             off_zero(model, args.moment / 50)
             doc, notes = subgroup_document(p.doc, st, model, s.supercell,
                                            phase.name if powder else None, vectors)
+        docs = {}
         if args.solve:
-            print(f"fitting {s.name}", file=sys.stderr, flush=True)
-            doc = _fitted(args, doc, p.folder, s, a, phase.name if powder else None, fits, notes)
-        if folder:
-            doc = with_paths(doc, p.folder, folder)
-            dump(doc, folder / f"magnetic_{s.name}.yaml")
+            for kind in kinds if model.group.modulated else ("free",):
+                name = s.name if kind == "free" else f"{s.name}_{kind}"
+                print(f"fitting {name}", file=sys.stderr, flush=True)
+                docs |= _fitted(args, doc, p.folder, s, a, st, phase.name if powder else None,
+                                fits, notes, name, kind)
+        for name, one in (docs or {s.name: doc} if folder else {}).items():
+            dump(with_paths(one, p.folder, folder), folder / f"magnetic_{name}.yaml")
+            written += 1
     if unlike == len(chosen):
         print("none of these groups fits: " + ("try --all, --mix or another k" if not args.all
                                                else "try --mix or another k"))
         return 1
     if args.solve:
-        _ranking(fits)
+        _ranking([f[:6] for f in fits])
+        _different(fits, args.within / 100)
         if folder:
-            print(f"wrote {len(chosen) - unlike} projects magnetic_*.yaml to {folder}, with these moments; "
+            print(f"wrote {written} projects magnetic_*.yaml to {folder}, with these moments; "
                   "refine the best ones with the rest of the structure")
     elif folder:
         print(f"wrote {len(chosen) - unlike} projects magnetic_*.yaml to {folder}, with starting moments "
@@ -1617,10 +1686,24 @@ def _best_subgroups(fits, parent):
               "that fits is the one to take")
 
 
-def _fitted(args, doc, folder, solution, analysis, phase, fits, notes):
-    """The project of a magnetic group with the moments that fit the data best."""
+def _fitted(args, doc, folder, solution, analysis, parent, phase, fits, notes, name, kind):
+    """{name: project} of a magnetic group with the moments that fit the data best, and with
+    those of the other minima that fit nearly as well."""
     kept, laws = getattr(analysis, "keep", None), []
+    if kind != "free":
+        held = {"waves": kind.split("+")}
+        doc = {**doc, "phases": [{**b, "restraints": [*(b.get("restraints") or []), held]}
+                                 if b.get("name") == phase else b for b in doc["phases"]]} \
+            if phase else {**doc, "restraints": [*(doc.get("restraints") or []), held]}
+    crystals = []
     if phase:
+        crystals = [b for b in doc.get("patterns") or [] if b.get("crystal") == phase
+                    and b.get("radiation") == "neutron"]
+        if crystals and not args.single_domain:
+            laws = _domains(analysis, kept, solution, PowderProject(
+                {"phases": doc["phases"]}, folder).phases, phase)
+            doc = {**doc, "patterns": [_with_domains(b, laws) if b in crystals else b
+                                       for b in doc["patterns"]]}
         p = PowderProject(doc, folder)
         search, held = of_powder(p, phase, args.seed), False
         st = next(ph.structure for ph in p.phases if ph.name == phase)
@@ -1631,26 +1714,54 @@ def _fitted(args, doc, folder, solution, analysis, phase, fits, notes):
         p = Project(doc, folder)
         st = p.structure
         if not args.single_domain:
-            kept = [op.R3 for op in (kept + analysis.flip if kept is not None
-                                     else analysis.operations)]
-            laws = domain_laws(kept, st.group, solution.supercell)
-            if (doc.get("refine") or {}).get("twin"):
-                raise ValueError("--solve: a twin needs --single-domain and is then taken as a "
-                                 "single crystal")
+            laws = _domains(analysis, kept, solution, st)
             if laws:
-                doc = {**doc, "refine": {**(doc.get("refine") or {}), "twin": {
-                    "laws": [m.tolist() for m in laws],
-                    "fractions": [round(1 / (len(laws) + 1), 6)] * len(laws)}}}
+                doc = _with_domains(doc, laws)
                 p = Project(doc, folder)
                 st = p.structure
         data, _ = p.reflections()
         search, held = of_crystal(p, data, laws, args.seed)
-    fit = search.fit(args.solve, args.moment if args.moment != 1 else 2.0)
-    search.r.set(fit.values)
-    size = largest_moment(st)
-    fits.append((fit, solution.name, size, len(laws) + 1, search.without(), phase is not None))
-    fit.scale_held = held
-    search.r.set(fit.values)
+    # what makes another domain of a powder or of a crystal that has them all; else only -1 does
+    turns = [np.eye(3), -np.eye(3)] if args.single_domain and (crystals or not phase) else None
+
+    def arrangement():
+        return Arrangement(st, parent.group.operations, solution.supercell, turns)
+
+    fit = search.fit(args.solve, args.moment if args.moment != 1 else 2.0,
+                     within=args.within / 100, arrangement=arrangement)
+    out = {}
+    for n, one in enumerate([fit, *fit.others], 1):
+        search.r.set(one.values)
+        label, one.scale_held = name if n == 1 else f"{name}_{n}", held
+        out[label] = _moments_kept(p, search, st, phase, held)
+        if n == 1:
+            fits.append((fit, name, largest_moment(st), len(laws) + 1, search.without(),
+                         phase is not None, []))
+            search.r.set(one.values)
+        fits[-1][-1].append((label, one, arrangement()))
+    return out
+
+
+def _domains(analysis, kept, solution, structure, phase=None):
+    """The laws of the domains that a crystal gets when it orders."""
+    if phase:
+        structure = next(ph.structure for ph in structure if ph.name == phase)
+    kept = [op.R3 for op in (kept + analysis.flip if kept is not None else analysis.operations)]
+    return domain_laws(kept, structure.group, solution.supercell)
+
+
+def _with_domains(block, laws):
+    """The project of a crystal, or its block beside a powder, with equal amounts of them."""
+    own = block.get("refine") or {}
+    if own.get("twin"):
+        raise ValueError("--solve: a twin needs --single-domain and is then taken as a single crystal")
+    return block if not laws else {**block, "refine": {**own, "twin": {
+        "laws": [m.tolist() for m in laws],
+        "fractions": [round(1 / (len(laws) + 1), 6)] * len(laws)}}}
+
+
+def _moments_kept(p, search, st, phase, held):
+    """The project with the parameters as they are, ready for the refinement of all the rest."""
     if phase:
         doc = p.updated(search.r)
         names = [f"{phase}:{a.label}.m*" for a in st.atoms if a.magnetic]
@@ -1680,7 +1791,8 @@ def _ranking(fits):
               f"moment {size:.2f}" + (" (relative)" if fit.scale_held else " muB")
               + (f", {domains} equal domains" if domains > 1 else "")
               + f"; {fit.hits} of {fit.starts} starts" + ("" if fit.settled else
-                                                          "; not converged"))
+                                                          "; not converged")
+              + (f"; still {fit.off:.1f} muB from this kind of wave" if fit.off > .1 else ""))
     if any(f[0].scale_held for f in fits):
         print("no nuclear reflection was measured, so the scale is that of the project and the "
               "size of the moments follows from it")
@@ -1693,6 +1805,55 @@ def _ranking(fits):
         if simplest[0].n_moments < min(f[0].n_moments for f in close if f is not simplest):
             print(f"of these, {simplest[1]} fits with the fewest moment parameters "
                   f"({simplest[0].n_moments}): the highest symmetry that fits is the one to take")
+
+
+MANY = 10                    # arrangements that are described one by one
+
+
+def _different(fits, within):
+    """The arrangements that the data allow, each once, and what they have in common."""
+    every = sorted((s for f in fits for s in f[-1] if s[1].off < .1), key=lambda s: s[1].chi2)
+    if not every:
+        return
+    best, limit, kept = every[0][1].chi2, every[0][1].limit(within), []
+    for name, fit, arr in every:
+        if fit.chi2 > limit:
+            break
+        same = next((k for k in kept if arr.likeness(k[2]) > SAME), None)
+        if same:
+            same[3].append(name)
+        else:
+            kept.append((name, fit, arr, []))
+    print(f"different arrangements of the moments with chi^2 within "
+          f"{100 * (limit / best - 1):.2g} % of the best: {len(kept)}")
+    answers.note(arrangements=[{
+        "name": name, "chi2": fit.chi2, "parameters": fit.n_moments, "order": arr.kind(),
+        "same_in": others, "moments": {label: {"rms": rms, "shape": words}
+                                       for label, rms, words in arr.shapes()}}
+        for name, fit, arr, others in kept])
+    for name, fit, arr, others in kept[:MANY]:
+        print(f"  {name}  chi^2 {fit.chi2:.1f} ({100 * (fit.chi2 / best - 1):+.1f} %), "
+              f"{fit.n_moments} parameters; {arr.kind()}"
+              + (f"; the same in {', '.join(others)}" if others else ""))
+        for label, rms, words in arr.shapes():
+            print(f"      {label:6s} {rms:.2f} muB rms; {words}")
+    if len(kept) > MANY:
+        print(f"  and {len(kept) - MANY} more, up to {100 * (kept[-1][1].chi2 / best - 1):+.1f} %: "
+              + ", ".join(k[0] for k in kept[MANY:]))
+    if len(kept) < 2:
+        print("  the search found no other; more starts or --within a larger part may")
+        return
+    print("what they have in common:")
+    kinds = sorted({k[2].kind().split(" along")[0].split(",")[0] for k in kept})
+    print("  the order is " + (kinds[0] if len(kinds) == 1 else "not of one kind: "
+                                + ", ".join(kinds)))
+    sizes = {}
+    for _, _, arr, _ in kept:
+        for label, rms, _ in arr.shapes():
+            sizes.setdefault(label, []).append(rms)
+    print("  rms moments: " + ", ".join(
+        f"{label} {min(v):.2f}" + (f" to {max(v):.2f}" if max(v) - min(v) > .005 else "")
+        for label, v in sizes.items() if len(v) == len(kept)))
 
 
 def _separated(data, laws, fractions, structure, q):
@@ -1737,7 +1898,7 @@ def _extracted(doc, folder, args):
     p = PowderProject(doc, folder)
     ref = p.refinement()
     chosen = [i for i, pat in enumerate(ref.patterns) if args.pattern in (None, pat.name)
-              and args.phase in pat.phases]
+              and args.phase in pat.phases and not pat.signed]
     if not chosen:
         raise ValueError(f"no pattern '{args.pattern}' with this phase")
     # shifts far below their esds change no intensity that matters here
@@ -2097,10 +2258,10 @@ def _extra_lines(args):
     if not isinstance(p, PowderProject):
         raise ValueError("find-k needs a powder project or a list of lines")
     r = p.refinement()
-    pat = pick(r.patterns, args.pattern, "pattern")
+    pat = pick(powders(r.patterns), args.pattern, "pattern")
     if pat.signed:
         raise ValueError("a pair distribution function has no reflections")
-    i = r.patterns.index(pat)
+    i = place_of(r.patterns, pat)
     yc = r.calculate()[0]
     start = sum(len(q.x) for q in r.patterns[:i])
     lines, n = peaks.leftover(pat, yc[start:start + len(pat.x)], args.least)
@@ -2145,6 +2306,9 @@ def _extra_lines(args):
 def find_k(args):
     """The propagation vectors that put a satellite on every extra line of a powder."""
     from . import peaks
+    if args.profile:
+        from .satellite_commands import profile
+        return profile(args)
     d, cell, letter = _extra_lines(args)
     if d is None:
         return 0
@@ -2500,11 +2664,12 @@ def integrate(args):
             scans, args.cell, args.q, args.vectors, args.order, args.dmin,
             pool if count > 1 else None, lambda line: print(line, flush=True), args.domains)
     wave = scans[0].wavelength
-    doc = {"title": out.name, "cell": [round(float(v), 4) for v in found.setting.cell]}
+    doc = {"title": out.name, "cell": [round(float(v), 4) for v in found.setting.cell],
+           "cell_esd": [round(float(v), 5) for v in found.cell_esd]}
     if len(found.setting.q):
         q = [[round(float(c), 5) for c in v] for v in found.setting.q]
         doc["q"] = q[0] if len(q) == 1 else q
-    doc["symmetry"], n = images.symmetry_of(found, result, shares)
+    doc["symmetry"], told = images.symmetry_of(found, result, shares)
     doc["atoms"] = []
     data = out.with_suffix(".raw.hkl")
     if wave < .06:                                      # `scale` is for X-rays and neutrons
@@ -2526,7 +2691,7 @@ def integrate(args):
         doc["refine"] = {"twin": {"fractions": [round(float(v), 4) for v in shares[1:]]}}
     dump(doc, out.with_suffix(".yaml"))
     plot_integrated(scans, spots, found, result, out.with_suffix(".png"))
-    print(f"the intensities obey {n} rotations of the lattice, the inversion taken for granted")
+    print("\n".join(told))
     print(f"wrote {data}, {out.with_suffix('.yaml')}, {out.with_suffix('.png')}"
           + ("" if wave < .06 else f"; next: aperiodic scale {out.with_suffix('.yaml')}"))
     return 0
@@ -2591,7 +2756,7 @@ def export(args):
     if args.to in ("xye", "fxye"):
         if not isinstance(p, PowderProject):
             raise ValueError(f"{args.to}: for powder patterns")
-        patterns = p.patterns()
+        patterns = powders(p.patterns())
         for pat in patterns:
             name = f"{stem}_{pat.name}" if len(patterns) > 1 else str(stem)
             to.write_pattern(pat, f"{name}.{args.to}", title, args.to == "fxye")
@@ -2751,6 +2916,51 @@ def _explained(args, structure):
     return look
 
 
+def _folded(args, p, doc, phase, axes):
+    """`transform --modulated` and `transform --supercell`."""
+    from . import unfold
+    from .transform import axes_name, symbol
+    if any((args.origin, args.q, args.group, args.standard, args.equivalent is not None,
+            args.subgroups, args.twin)) or args.supercell and (args.axes or args.modulated is not None):
+        raise ValueError("--modulated goes with --axes, --harmonics and --tolerance, and --supercell with "
+                         "none of them; run `transform` again for the rest")
+    before = next(ph for ph in p.phases if ph.name == phase).structure if phase else p.structure
+    notes, group = [], before.group
+    if args.supercell:
+        new, after, left = unfold.folded(doc, before, phase)
+        away = unfold.difference(after, before, np.linalg.inv(group.supercell).T)
+        print("the supercell " + "; ".join(" ".join(str(v) for v in row) for row in group.supercell)
+              + " (rows, by the basic cell)")
+    else:
+        q = _fractions(args.modulated, "--modulated", (3,)) if args.modulated else None
+        found = unfold.modulated(before, axes, q, args.harmonics, args.tolerance)
+        new, left = unfold.document(doc, before, found, phase)
+        after, notes = found.structure, found.notes
+        away = unfold.difference(before, after, found.axes)
+        print(f"the basic cell {axes_name(found.axes)}, of which the present one holds "
+              f"{after.group.period}")
+        print("q " + " ".join(f"{v:.5g}" for v in after.group.q) + f", t0 {after.group.t0:.5g}; "
+              f"displacements up to {found.away:.3g} A")
+    print("cell " + " ".join(f"{v:.5g}" for v in after.cell.parameters))
+    name, number_ = symbol(after.group.operations)
+    print(f"{name} (No. {number_}), {len(after.group)} operations"
+          + (", of superspace" if after.group.modulated else "")
+          + f"; {len(after.atoms)} independent atoms, before {len(before.atoms)}")
+    if after.group.modulated:
+        for op in after.group.operations[1:]:
+            print(f"  {op}")
+    print(f"|F| {'is the same, within' if away < 1e-4 else 'differs by up to'} {max(away, 1e-15):.0e} of "
+          "the strongest")
+    answers.note(q=after.group.q.tolist() if after.group.modulated else None, difference=away,
+                 atoms=len(after.atoms))
+    for note in notes + [f"left out: {what}" for what in left]:
+        print(f"  {note}")
+    out = Path(args.output or Path(args.project).with_suffix("").as_posix()
+               + ("_supercell.yaml" if args.supercell else "_modulated.yaml"))
+    beside(p, new, out)
+    return 0
+
+
 def transform(args):
     """The same crystal in other axes, or a subgroup of its symmetry."""
     from .transform import (Subgroups, axes_name, difference, lost_domains, parse_axes, plain,
@@ -2765,6 +2975,8 @@ def transform(args):
         doc = block = p.doc
     d = len(np.atleast_2d(block["q"])) if block.get("q") is not None else 0
     axes = parse_axes(args.axes) if args.axes else None
+    if args.modulated is not None or args.supercell:
+        return _folded(args, p, doc, phase, axes)
     origin = _fractions(args.origin, "--origin", (3, 3 + d) if d else (3,)) if args.origin \
         else None
     q = np.reshape(_fractions(args.q, "--q", (3 * d,)), (d, 3)) if args.q and d else args.q
@@ -2920,7 +3132,8 @@ def parser():
     c.add_argument("project")
     c.add_argument("--cycles", type=int, help="the most cycles")
     c.add_argument("-o", "--output", help="output name without extension")
-    c.add_argument("--plot", action="store_true", help="powder: also draw the fit (.png)")
+    c.add_argument("--plot", action="store_true", help="also draw the fit (.png); of a crystal observed against "
+                                                        "calculated intensities")
     c.add_argument("--anisotropic", nargs="+", metavar="ATOM", help="crystals: give these atoms "
                    "six U first; '*' is every atom but hydrogen")
     c.set_defaults(run=refine)
@@ -3110,6 +3323,12 @@ def parser():
     c.add_argument("--solve", type=int, nargs="?", const=8, metavar="STARTS",
                    help="fit the moments of every group to the data of the project from this many "
                    "starts (8), and rank the groups")
+    c.add_argument("--waves", nargs="+", choices=["free", "line", "collinear", "circle",
+                                                  "coplanar", "circle+coplanar"],
+                   help="--solve with moments of these kinds, each in turn: every atom on a line of "
+                   "its own, all on one direction, every atom round a circle, all in one plane")
+    c.add_argument("--within", type=float, metavar="PERCENT", help="--solve: list the different "
+                   "arrangements of the moments whose chi^2 is within this of the best (5)")
     c.add_argument("--single-domain", action="store_true", help="single crystal: without it, "
                    "--seen and --absent look at all domains, and --solve takes equal "
                    "amounts of the domains that the order can form")
@@ -3335,8 +3554,11 @@ def parser():
                    help="use the lines in this range only")
     c.add_argument("--least", type=float, default=5, help="standard deviations a line has to "
                    "stand out by (5)")
-    c.add_argument("--step", type=float, default=.02, help="mesh of the search (0.02)")
+    c.add_argument("--step", type=float, default=.02, help="mesh of the search in single lines "
+                   "(0.02)")
     c.add_argument("--best", type=int, default=10, help="how many to list (10)")
+    from .satellite_commands import add_options
+    add_options(c)
     c.set_defaults(run=find_k)
     c = sub.add_parser("integrate", help="cell, modulation vectors, orientation and intensities from "
                        "detector images; writes a project for scale")
@@ -3381,6 +3603,7 @@ def parser():
     add_publish_command(sub)
     add_tables_command(sub)
     add_steps_command(sub)
+    add_rank_command(sub)
     add_rmc_command(sub)
     add_diffuse_commands(sub)
     add_small_angle_commands(sub)
@@ -3481,6 +3704,15 @@ def parser():
     c.add_argument("--pattern", help="which pattern of that project")
     c.add_argument("--twin", action="store_true", help="single crystal: with the lost point "
                    "operations as twin laws, all domains equal")
+    c.add_argument("--modulated", nargs="?", const="", metavar="Q", help="write a superstructure as a "
+                   "modulated one, with this q in the basic cell that --axes gives, 0,1/3,0; "
+                   "without them the strongest q and the shortest axes that fit")
+    c.add_argument("--harmonics", type=int, metavar="N", help="with --modulated: no waves above "
+                   "this order; the structure is then only nearly the same")
+    c.add_argument("--tolerance", type=float, default=0.01, metavar="A", help="with --modulated: "
+                   "operations of superspace that hold within this distance are symmetry (0.01 A)")
+    c.add_argument("--supercell", action="store_true", help="the other way: write a commensurate "
+                   "modulated structure as an ordinary one in its supercell")
     c.add_argument("--phase", help="powder: which phase")
     c.add_argument("-o", "--output", help="the new project; its data are written beside it")
     c.set_defaults(run=transform)
@@ -3551,7 +3783,24 @@ def run(argv):
     """The exit code of a command line; what is wrong is raised."""
     args = parser().parse_args(argv)
     logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING)
-    return args.run(args)
+    try:
+        return args.run(args)
+    except yaml.YAMLError as e:
+        where, message = mistakes.not_yaml(e)
+        name = getattr(getattr(e, "problem_mark", None), "name", "") or ""
+        raise ValueError(f"{name + ', ' if not name.startswith('<') else ''}{where}: {message}")
+    except ModuleNotFoundError as e:
+        package = (e.name or "").split(".")[0]
+        if package not in EXTRA:
+            raise
+        raise ValueError(f"this needs the package {package}, which is not installed here: "
+                         f"python -m pip install {EXTRA[package]}") from e
+
+
+# packages that only some commands need, and what to install for them
+EXTRA = {"spglib": "spglib irreptables", "irreptables": "spglib irreptables",
+         "matplotlib": "matplotlib", "pyscf": "pyscf", "h5py": "h5py hdf5plugin",
+         "hdf5plugin": "h5py hdf5plugin"}
 
 
 def main(argv=None):

@@ -305,7 +305,7 @@ class LineFit(LeastSquares):
         return {"Rwp": np.sqrt(chi2 / total), "Rexp": np.sqrt(dof / total),
                 "goof": np.sqrt(chi2 / dof), "chi2": chi2}
 
-    def refine(self, cycles=30, tolerance=0.01, damping=1e-3):
+    def refine(self, cycles=30, tolerance=None, damping=1e-3):
         self.at_bound = ()
         return self._result(*self._least_squares(cycles, tolerance, damping))
 

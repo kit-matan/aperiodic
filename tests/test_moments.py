@@ -154,7 +154,7 @@ def test_the_ranking_names_the_highest_symmetry_that_fits(capsys):
     from aperiodic.__main__ import _ranking
 
     def fit(figure, n):
-        return SimpleNamespace(figure=figure, n_moments=n, scale_held=False, hits=1, starts=3,
+        return SimpleNamespace(figure=figure, n_moments=n, scale_held=False, hits=1, starts=3, off=0.0,
                                settled=True)
 
     _ranking([(fit(0.0582, 10), "low", 9.0, 1, 0.16, True), (fit(0.0589, 7), "high", 8.3, 1, 0.16, True),

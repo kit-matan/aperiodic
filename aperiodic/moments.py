@@ -13,7 +13,9 @@ import re
 
 import numpy as np
 
+from .arrangements import ALIKE
 from .refine import Refinement, Twin
+from .restraints import Restraints
 
 MOMENT = re.compile(r"m[xyz]([sc]\d+)?")
 
@@ -30,6 +32,14 @@ class Fit:
     settled: bool                    # whether the last refinement converged
     scale_held: bool = False
     failed: list = field(default_factory=list)
+    off: float = 0.0                 # the most by which the waves miss the kind they are held to
+    others: list = field(default_factory=list)       # other minima that fit nearly as well
+
+    def limit(self, within):
+        """The chi^2 up to which another arrangement counts: this part more, and never less than
+        three standard deviations, which matters where the data are few."""
+        unit = max(1.0, self.chi2 / max(self.n_data - self.n_moments, 1))
+        return self.chi2 + max(within * self.chi2, 9 * unit)
 
 
 def moment_names(structure, prefix=""):
@@ -37,19 +47,20 @@ def moment_names(structure, prefix=""):
             for n in a.names if MOMENT.fullmatch(n)]
 
 
+def moment_sizes(structure, atom):
+    """The sizes of an atom's moment over all phases of its waves, in Bohr magnetons."""
+    unit = structure.cell.direct / structure.cell.lengths[:, None]
+    waves = structure.group.harmonics(len(atom.moment_mod))
+    t = np.array(list(product(np.linspace(0, 1, 24, endpoint=False), repeat=waves.shape[1])))
+    phase = 2 * np.pi * t @ waves.T
+    m = atom.moment + np.sin(phase) @ atom.moment_mod[:, 0] + np.cos(phase) @ atom.moment_mod[:, 1]
+    return np.linalg.norm(m @ unit, axis=1)
+
+
 def largest_moment(structure):
     """In Bohr magnetons, over all atoms and phases."""
-    unit = structure.cell.direct / structure.cell.lengths[:, None]
-    out = 0.0
-    for a in structure.atoms:
-        if a.magnetic:
-            waves = structure.group.harmonics(len(a.moment_mod))
-            t = np.array(list(product(np.linspace(0, 1, 24, endpoint=False),
-                                      repeat=waves.shape[1])))
-            phase = 2 * np.pi * t @ waves.T
-            m = a.moment + np.sin(phase) @ a.moment_mod[:, 0] + np.cos(phase) @ a.moment_mod[:, 1]
-            out = max(out, np.linalg.norm(m @ unit, axis=1).max())
-    return float(out)
+    return float(max((moment_sizes(structure, a).max() for a in structure.atoms if a.magnetic),
+                     default=0.0))
 
 
 def domain_laws(kept, group, supercell=None):
@@ -77,8 +88,9 @@ class Search:
     """The fits to one set of data. `refinement` has every parameter; those that are not fitted
     here are held."""
 
-    def __init__(self, refinement, names, others, seed=0):
+    def __init__(self, refinement, names, others, structure, seed=0):
         self.r, self.rng = refinement, np.random.default_rng(seed)
+        self.structure = structure                   # the one that has the moments
         self.names = names
         self.own = np.isin(refinement.names, names)
         wanted = self.own | np.isin(refinement.names, others)
@@ -118,8 +130,29 @@ class Search:
         figure = result.Rwp if self.powder else result.wR2
         return figure, np.array(self.r.get(), float), result
 
-    def fit(self, starts=8, size=2.0, cycles=12):
-        found, failed = [], []
+    def _missed(self):
+        """(How far in Bohr magnetons the moments are from the kind of waves that they are held
+        to, how many of their parameters that takes away.)"""
+        st = self.structure
+        held = [b for b in st.restraints if "waves" in b]
+        if not held:
+            return 0.0, 0
+        every, st.restraints = st.restraints, held
+        try:
+            r = Restraints(st)
+            J = r.evaluate()[2][:, st.lead:]
+        finally:
+            st.restraints = every
+        prefix = self.names[0].rsplit(":", 1)[0] + ":" if self.powder else ""
+        own = [self.r.names.index(prefix + n) for n in moment_names(st)]
+        J = J[:, [st.names.index(n) for n in moment_names(st)]] @ self.C[own]
+        long = np.linalg.svd(J, compute_uv=False)
+        return max((f[2] for f in r.found), default=0.0), int((long > .05 * max(long.max(), 1e-9)).sum())
+
+    def fit(self, starts=8, size=2.0, cycles=12, within=None, arrangement=None):
+        """The best of so many starts. With `within`, a part of chi^2, also the other minima up to
+        there whose arrangement of moments, `arrangement()` of the structure as it is, differs."""
+        found, failed, free = [], [], []
         for k in range(starts):
             try:
                 figure, p, result = self.run(self.random(size, k % 2 == 0) if k else self.start, cycles)
@@ -127,7 +160,8 @@ class Search:
                 failed.append(str(e))
                 continue
             if np.isfinite(figure) and not (self.powder and self._folded(result)):
-                found.append((figure, k, p))
+                (found if self._missed()[0] < 0.1 else free).append((figure, k, p))
+        found = found or free                        # none has kept to its kind: say so later
         if not found:
             raise ValueError("no start could be refined: " + failed[0] if failed else
                              "no start could be refined")
@@ -137,14 +171,46 @@ class Search:
             figure, p, result = self.run(best[2], 60)
         except (ValueError, np.linalg.LinAlgError) as e:
             failed.append(str(e))
-        if figure > best[0]:
+        # held to a kind of wave it is not the figure alone that is made small
+        if figure > best[0] * (1.002 if self._missed()[1] else 1):
             figure, p, result = best[0], best[2], None
-        self.r.set(p)
         near = sum(f[0] < best[0] * 1.02 + 1e-4 for f in found)
+        fit = self._as_fit(figure, p, result, near, starts, failed)
+        if within is None:
+            return fit
+        seen = [arrangement()]
+        for other, k, p in sorted(found, key=lambda t: t[:2]):
+            # not yet at its minimum after a few cycles, so a wider limit here
+            if k == best[1] or other > best[0] * np.sqrt(3 * fit.limit(within) / fit.chi2 - 2) + 1e-4:
+                continue
+            self.r.set(p)
+            if self._known(arrangement(), seen):
+                continue
+            try:
+                other, p, result = self.run(p, 60)
+            except (ValueError, np.linalg.LinAlgError):
+                continue
+            more, now = self._as_fit(other, p, result, 1, starts, []), arrangement()
+            if self._known(now, seen):
+                continue
+            if more.chi2 <= fit.limit(within) and more.off < 0.1:
+                seen.append(now)
+                fit.others.append(more)
+        self.r.set(fit.values)
+        fit.others.sort(key=lambda f: f.chi2)
+        return fit
+
+    @staticmethod
+    def _known(now, seen):
+        return any(now.likeness(s) > ALIKE for s in seen)
+
+    def _as_fit(self, figure, p, result, near, starts, failed):
+        self.r.set(p)
         yc = self.r.calculate()[0]
         chi2 = float((self.r._weights(yc) * (self.r.y - yc) ** 2).sum())
-        return Fit(float(figure), chi2, len(self.r.y), self.C.shape[1], near, starts, p,
-                   bool(result and result.converged), failed=failed)
+        off, fewer = self._missed()
+        return Fit(float(figure), chi2, len(self.r.y), self.C.shape[1] - fewer, near, starts, p,
+                   bool(result and result.converged), failed=failed, off=off)
 
     @staticmethod
     def _folded(result):
@@ -189,7 +255,7 @@ def of_crystal(project, data, laws, seed=0):
                    extinction_model=s.get("extinction_model", "shelx"),
                    weights_on=s.get("weights_on", "mean"),
                    half_wave=s.get("half_wave"), third_wave=s.get("third_wave"))
-    return Search(r, names, () if held else ("scale",), seed), held
+    return Search(r, names, () if held else ("scale",), st, seed), held
 
 
 def of_powder(project, phase, seed=0):
@@ -197,6 +263,9 @@ def of_powder(project, phase, seed=0):
     st = next(ph.structure for ph in project.phases if ph.name == phase)
     names = moment_names(st, f"{phase}:")
     r = PowderRefinement(project.phases, project.patterns(), names, [])
-    others = [n for n in r.names if n.endswith(":scale") or
+    # a difference has no nuclear lines, and so nothing that tells the scale from the moments
+    held = {f"{r._prefix(i)}{ph.name}:scale" for i, pat in enumerate(r.patterns)
+            if getattr(pat, "difference", None) for ph in r.phases_in(pat)}
+    others = [n for n in r.names if n.endswith(":scale") and n not in held or
               re.fullmatch(r"(.*/)?b\d+", n)]
-    return Search(r, names, others, seed)
+    return Search(r, names, others, st, seed)

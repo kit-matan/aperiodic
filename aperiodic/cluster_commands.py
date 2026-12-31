@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from . import clusters
+from .beside import powders
 from .plots import plot_clusters
 from .project import PowderProject, Project
 from .readers import read
@@ -20,7 +21,7 @@ def _patterns(args):
             project = Project.load(path)
             if not isinstance(project, PowderProject):
                 raise ValueError(f"{path}: not a powder project")
-            found += [(pat.name, pat.x, pat.y) for pat in project.patterns()]
+            found += [(pat.name, pat.x, pat.y) for pat in powders(project.patterns())]
         else:
             x, y, _ = read(path, bank=args.bank, tof=args.tof)
             found.append((path.name, x, y))

@@ -184,6 +184,10 @@ def form(project):
                              for b, ph in zip(doc["phases"], project.phases)]
         out["patterns"] = []
         for i, b in enumerate(doc.get("patterns") or []):
+            if b.get("crystal"):
+                out["patterns"].append({"was": i, "name": b.get("name", ""), "crystal": b["crystal"],
+                                        "radiation": b.get("radiation", "xray")})
+                continue
             shown = {k: _text(b[k]) if k in b else "" for k in IN_PATTERN if k != "profile"}
             if b.get("pairs"):
                 out["patterns"].append({
@@ -654,6 +658,10 @@ def _read_pattern(given, old, renamed, lost):
     name = str(given.get("name") or "").strip()
     where = f"pattern {name}, " if name else "pattern, "
     _put(b, "name", name)
+    if b.get("crystal"):                                 # written by hand; it keeps what it has
+        if b["crystal"] in lost:
+            raise ValueError(f"{where}crystal: its phase {b['crystal']} is gone, so remove it too")
+        return {**b, "crystal": renamed.get(b["crystal"], b["crystal"])}
     b["file"] = str(given.get("file") or "").strip()
     if not b["file"]:
         raise ValueError(f"{where}file: which one?")

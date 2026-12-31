@@ -79,7 +79,7 @@ def crystal_amplitudes(r):
 def powder_amplitudes(r, i, phase, yc=None):
     """From pattern i of a `PowderRefinement`: overlapping peaks are shared out as calculated."""
     if r.patterns[i].signed:
-        raise ValueError("a pair distribution function has no reflections")
+        raise ValueError("a map needs a powder pattern; for a crystal use its own project")
     if phase.lebail:
         raise ValueError(f"phase {phase.name} has no atoms to give the phases of a map")
     t = r.reflection_table(i, phase, yc)

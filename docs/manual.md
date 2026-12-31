@@ -346,9 +346,10 @@ no difference. A sample enriched to 98 % has two atoms at one place, with occupa
 | `esds` | `laue` counts Friedel opposites that are kept apart, and equivalents that were not averaged, as one observation in the esds, as SHELXL does, which makes them larger, up to 1.4 times for Friedel opposites alone; `all` counts every reflection, if left out |
 | `observed` | a reflection counts as observed if I is more than so many sigma: 3 |
 | `cycles` | the most cycles |
+| `tolerance` | it stops when no parameter moves by more than so many esds: 0.01. If the cycles end before that, a last shift below 0.1 counts as converged too; the log gives it |
 | `thickness`, `frame_scales`, `frame_turns`, `mosaicity` | see *Dynamical electron diffraction* |
 
-A powder project has `free`, `links`, `equations`, `parameters`, `bounds` and `cycles` only.
+A powder project has `free`, `links`, `equations`, `parameters`, `bounds`, `cycles` and `tolerance` only.
 
 ### The names of parameters
 
@@ -435,7 +436,9 @@ other data; powder patterns of different radiation stand in one powder project i
   reflection, and absences, equivalents, constraints, distances and maps are those of the ordinary supercell.
   With several vectors `t0` has one number for each.
   `supercell` gives its axes as rows; without it the smallest is taken. In a powder it belongs to the
-  phase, which then has all its satellites, and q stays as it is.
+  phase, which then has all its satellites, and q stays as it is. `aperiodic transform --modulated` writes a
+  superstructure in this way, and `--supercell` a commensurate structure as an ordinary one, see *A superstructure as a
+  modulated structure*.
 
 ### Extinction and weights
 
@@ -693,6 +696,11 @@ restraints:
 - `bump` takes atoms that are more than three bonds apart, in the neighbouring molecules too, and keeps them from coming nearer than the sum of
   their van der Waals radii less 0.5 A, or 0.9 A where a hydrogen bond may be. Metals and atoms of different parts are left out. SHELXL has a table
   of its own, so its limits differ a little. Which pairs are watched is settled at the start of a refinement.
+- `waves` holds the moments of magnetic atoms to a kind of order: `{waves: circle, atoms: ["Fe*"]}`. `line`: each atom's modulated moment stays on a line
+  of its own; `circle`: it goes round a circle, with the size constant; `collinear`: the moments of all these atoms have one direction; `coplanar`: they lie
+  in one plane. Several go together: `{waves: [circle, coplanar]}`. Without `atoms` all magnetic atoms are meant. The atoms that symmetry makes of them count
+  too, so a direction across a twofold axis can be impossible. The esd is 0.02 Bohr magnetons. In reckoning the goodness of fit, one restraint counts as many observations
+  as it takes parameters away: a circle takes 2 of the 6 of a wave.
 - `esd` may be a list, one for each group of `atoms`. `{similar_U: pairs, atoms: [[C1, C21], [C2, C22]]}` compares atoms two by two.
 - `chiral` is the volume in A^3 spanned by the vectors from the first atom to the three others, a·(b×c): about 2.5 for the CA of an
   amino acid, with the sign turned when two neighbours change places; 0 keeps an atom in the plane of its neighbours.
@@ -847,7 +855,8 @@ A project with `phases` and `patterns` is a powder refinement, constant waveleng
   parameters follow. `aperiodic check` prints them all.
 - Data are recognised by what stands in the file: columns, GSAS (STD, ESD, ALT, FXY and FXYE in CONST, SLOG and RALF
   binning), FullProf's free format, D1A/D2B and D1B, PANalytical `.xrdml`, Rigaku `.ras`, Bruker `.uxd`, `.raw` and
-  `.brml`, what MIDAS integrated (`.zarr.zip`; `bank` counts the slices of the rings of each sum of images), and powder CIF. `format` names one if needed, `bank` chooses a scan. Bruker has not published the layout of
+  `.brml`, what MIDAS integrated (`.zarr.zip`; `bank` counts the slices of the rings of each sum of images), the text files of Igor Pro that J-PARC's diffractometers
+  write (`bank` counts their blocks of WAVES), and powder CIF. `format` names one if needed, `bank` chooses a scan. Bruker has not published the layout of
   `.brml` and version 4 of `.raw`; they follow what other readers found, and were not tried with real files. Not read:
   other GSAS binnings. The times of a time-of-flight file of GSAS (FXY, FXYE) are where its bins start; the middles are used. Points
   with 0 counts and an uncertainty of 0 were not measured and are left out.
@@ -858,7 +867,7 @@ P corresponds to K = (1-P)/P.
 
 ### The keys of a powder project
 
-At the top: `title`, `phases`, `patterns` and `refine` with `free`, `links`, `equations`, `parameters`, `bounds` and `cycles`.
+At the top: `title`, `phases`, `patterns` and `refine` with `free`, `links`, `equations`, `parameters`, `bounds`, `cycles` and `tolerance`.
 
 | key of a phase | meaning |
 |---|---|
@@ -871,7 +880,7 @@ At the top: `title`, `phases`, `patterns` and `refine` with `free`, `links`, `eq
 
 | key of a pattern | meaning |
 |---|---|
-| `name`, `file`, `format`, `bank` | the data; `format` is one of `auto`, `xy`, `gsas`, `steps`, `d1a`, `xrdml`, `ras`, `uxd`, `raw`, `brml`, `midas`, `cif` |
+| `name`, `file`, `format`, `bank` | the data; `format` is one of `auto`, `xy`, `gsas`, `steps`, `d1a`, `xrdml`, `ras`, `uxd`, `raw`, `brml`, `midas`, `igor`, `cif` |
 | `radiation` | `xray`, `neutron` or `electron` |
 | `wavelength`, `ratio` | in A, or several with the intensities of the others over the first |
 | `emission`, `instrument` | fundamental parameters in place of an empirical profile |
@@ -885,6 +894,7 @@ At the top: `title`, `phases`, `patterns` and `refine` with `free`, `links`, `eq
 | `background_function`, `background_points`, `background_inverse` | the kind of polynomial, fixed points `[[x, y], ..]`, a term in 1/x |
 | `background_peaks`, `background_debye` | broad peaks; scattering of short-range order |
 | `background_file`, `background_format`, `background_scale` | a pattern measured without the sample |
+| `difference` | a pattern without magnetic order that is taken off, so that only moments are refined, see [below](#the-magnetic-part-alone-a-difference) |
 | `limits`, `exclude` | the range that is used, and `[[from, to], ..]` left out of it |
 | `muR`, `plate`, `mut`, `slit` | absorption of a cylinder, a flat plate and its mu t, a variable slit |
 | `weight` | of its points beside the other patterns |
@@ -914,6 +924,84 @@ variance. `sigd` adds sigd/d^2, which is GSAS-II's `sig-q`.
 GSAS-II puts the rising edge of the Lorentzian part of a time-of-flight peak behind the peak instead of before it. Instrument
 parameters that were calibrated with it are right only with the same shape: `gsas_shape: true`, which its import sets. For a
 calibration of your own leave it out.
+
+### A crystal beside the powder
+
+Reflections of a single crystal can be refined together with powder patterns of the same phase. For a magnetic structure the two complete each other: the powder has nuclear and magnetic peaks on one scale and
+says how large the moments are; the crystal has apart what overlaps in a powder and says where they point, even if only satellites were measured. The crystal is a block among the `patterns`:
+
+```yaml
+patterns:
+  - {name: powder, file: powder.xye, radiation: neutron, wavelength: 2.4, background: 6}
+  - name: crystal
+    crystal: Fe                      # the phase
+    radiation: neutron
+    wavelength: 1.2
+    data: {file: satellites.hkl, format: hklm}
+    refine: {scale: 1.0, twin: {laws: [[[1, 0, 0], [0, -1, 0], [0, 0, 1]]], fractions: [0.5]}}
+refine:
+  free:
+    - ["powder/b*", "*:scale"]
+    - ["Fe:*.m*", "crystal/Fe:twin2"]
+```
+
+| key | meaning |
+|---|---|
+| `crystal` | name of its phase, which gives it the cell, the symmetry, the atoms and the moments |
+| `data` | as in [the project of a crystal](#data-of-a-single-crystal), one set for each block; several blocks are several crystals |
+| `refine` | what belongs to these data alone: `scale`, `extinction`, `twin`, `weights` and the like. `free` and `fix` belong to the whole project |
+| `radiation`, `wavelength`, `name`, `weight` | as for a pattern; `weight` multiplies all its weights |
+
+The parameters of the crystal are named `crystal/Fe:scale`, `crystal/Fe:extinction`, `crystal/Fe:twin2`. chi^2 is the sum over both sets of data, each point and each reflection with its own weight, so sigmas
+that are too small in one of them give it too much say: compare the S of each, and correct the `weights` of the crystal or its `weight` first. The indices of the reflections do not depend on
+the cell and q, which the powder alone determines. `refine` prints R1 and wR2 of the crystal, also by the order of the satellites, and writes its intensities to `NAME_crystal.hkl.txt`.
+
+`magnetic --solve` takes such a project too: every arrangement is refined against both, the crystal with equal amounts of the domains that its order gives it (`--single-domain` if it
+has one only). Often one arrangement is left of those that a powder alone allows.
+
+### The magnetic part alone: a difference
+
+Weak magnetic lines are easier to see, and do not depend on errors of the nuclear model, if a pattern without magnetic order is taken off the one with it. Give the second file as `difference`:
+
+```yaml
+patterns:
+  - name: d
+    file: 2K.xye
+    difference: {file: 30K.xye}          # above the ordering temperature
+    radiation: neutron
+    wavelength: 2.4
+    background: 6
+    profile: {U: 0.05, V: -0.05, W: 0.1}
+    phases:
+      Fe: {scale: 0.0123}                # from the refinement of the nuclear lines
+refine:
+  free:
+    - ["b*", "Fe:*.m*"]
+```
+
+| key of `difference` | meaning |
+|---|---|
+| `file`, `format`, `bank` | the pattern that is taken off, as for the first one |
+| `times` | how many times it is taken, 1 if left out: the ratio of the counting times or monitors. `fit` takes the number with which the nuclear lines vanish best |
+| `moved` | the relative change of the d-spacings from the second pattern to the first. Found from the nuclear lines if left out; `false` for none, or a number |
+| `error` | the part of the nuclear intensity that does not repeat, 0.02 for 2 %. Found from the pattern if left out |
+
+The model has the intensity of the moments and nothing else; moments, magnetic symmetry and k are given as always. What to know:
+
+- **The scale has to be given**, in `phases` as above or by a link. Without nuclear lines the data hold only scale times moment squared. Refine the nuclear structure from the full pattern first,
+  and take cell, atoms, `profile` and `scale` from there. The esds of the moments do not contain that of the scale: 2 % of the scale are 1 % of the moments.
+- **The cells differ.** A crystal shrinks when it cools, and each nuclear line leaves a rise beside a fall. The second pattern is therefore moved by one relative change of all spacings before
+  it is taken off. If the axes change by different amounts, a part of this stays.
+- **Strong lines never repeat to better than a per cent or so**, far worse than their counts say. This error, and one of the positions, are found from the points where the difference is *below*
+  its background - magnetic scattering of a beam without polarisation only adds - and are added to the esds. `refine` prints both, and how far off the strong nuclear lines are with and without them.
+  Points of one line share such an error, so the esds of the parameters are still a little small.
+- **Vibrations** grow with temperature and take intensity from nuclear lines at small d. With patterns far apart in temperature a positive remainder stays there: use one just above the ordering
+  temperature, end the range with `limits` where no magnetic line is seen any more, or try `times: fit`.
+- **The R factors** count the magnetic lines alone, without the background, so they are high for weak ones. Compare the misfit in esds with and without the moments, which is printed as well.
+- Magnetic intensity on top of nuclear lines (k = 0) counts in full. If the nuclear lines would rather have another `times`, `refine` says so; for k = 0 that can be the magnetism itself.
+- The phase cannot have `extinction`, and layers that are stacked with faults are not possible.
+
+`find-k --profile` takes such a project too; so does `magnetic --solve`, which then holds the scale. The full pattern holds the same information and more, and has the last word: refine it as well, and compare.
 
 ### Drawings for publications
 
@@ -1025,6 +1113,14 @@ puts patterns together that cover different ranges.
 
 ### What is wrong with a fit
 
+A refinement ends with `look at this first:` if something in it is hardly right, and is silent otherwise. Among others it names
+
+- **several atoms with a negative U together.** Then it is not the atoms, but something that makes all intensities fall off with the angle more slowly than calculated: absorption that is left out, a background that is too low at
+  high angles. For a cylinder without `muR` it says which mu R would do it (Hewat 1979); calculate the true one with [`absorption`](#which-wavelength-absorption-and-dispersion);
+- **a phase whose lines are broader or sharper than in the model**, if `X` and `Y` of the phase are held and one of them would lower Rwp by more than chance and by more than 0.5 % of itself. An impurity with the widths of the
+  main phase is the usual case: free `CuO:Y`, say, or give it a `profile` of its own;
+- an S above 3 or below 0.7, distances that are too short, occupancies above 1, moments that no ion has.
+
 `aperiodic fit-check job.yaml` refines a project, of powders or of a crystal, and looks at what is
 left. Nothing but a drawing, `job_check.png`, is written.
 
@@ -1053,6 +1149,13 @@ left. Nothing but a drawing, `job_check.png`, is written.
   Heavy atoms, atoms on special positions and pseudosymmetry shift both, so they are hints. `--wilson` stops
   there, before any refinement. Only main reflections count, and in a group without a centre only those
   that no operation maps on their opposite.
+- **Does an atom come and go in steps?** A crenel is there or not. `--waves` refines the same model
+  with a smooth wave of the occupancy in place of every crenel, compares both with the same weights,
+  and writes the second as `job_check_waves.yaml`. An atom that is disordered along a channel often
+  fits better so. Satellites of low order see little of the difference: without displacements, those of
+  the first order are the same for a step and for its first harmonic, and a step half a period
+  wide has no second harmonic either. The command says when that is so. Crenels with Legendre
+  polynomials, in links or with several modulation vectors are left alone.
 
 A parameter that lowers chi^2 is not for that reason right: an occupancy often makes up for a wrong
 element, absorption or displacement, and a negative width for a shape that is wrong.
@@ -1074,6 +1177,37 @@ other scattering (hydrogen, container, air) to be measured and subtracted first.
 
 The scale must be right for this. Occupancies, displacements, absorption and extinction shift it, and amorphous parts are not in it. With several phases the
 whole pattern is given for each cell of one, the largest or `--phase`. Magnetic reflections alone cannot give it unless the moment is known.
+
+### Several models against the same data
+
+```bash
+aperiodic rank models/*.yaml                              # as `magnetic --output models` or `distort` write them
+aperiodic rank a.yaml b.yaml --data 2K.xye 10K.xye 30K.xye -o ranked
+```
+
+`rank` refines each project from its own start, several at a time, and prints one table for all. It writes the refined projects and `ranking.csv` to a folder.
+With `--data` every model is refined against each of the files, one table for each. Powder models of the same files with different `limits` or `exclude` get the range that they have in common, or else
+chi^2 could not be compared; `--own-range` leaves them as they are.
+
+```
+  model              Rwp        S  param.       chi^2  worse by
+  b               0.1146    1.487      18      5303.8       0.0  the best
+  a               0.1357    1.752       9      7389.0       6.1  worse
+  c               0.2734    3.565      15     30519.8     586.9  much worse
+the misfit goes up and down in runs: 2416 points tell as much as 127 independent ones, and a useless parameter takes 41.9 from chi^2
+b fits best for its number of parameters
+  against a, each of its 9 more parameters takes 5.5 times what a useless one would
+  where a is worse than b: 29601.3-30949.4 us (32 %), 47778.5-49917.4 us (30 %)
+```
+
+- **More parameters always fit better.** The question is by how much. With independent points and right errors a useless parameter takes 1 from chi^2 on average. In a profile neighbouring points are
+  wrong together, and S is above 1, so a useless one takes much more: S^2 t, where t is the number of points that say the same thing, found from the misfit itself.
+- **`worse by`** is the difference in Schwarz's criterion chi^2 / (S^2 t) + p ln(n / t), with p parameters and n points. Below 2 the data do not tell the two models apart; 2 to 6 is weak evidence, 6 to 10 is good, and
+  more than 10 is strong (Kass & Raftery 1995). No model needs to be a special case of another.
+- A model that has not converged is shown but never chosen. Combinations of parameters that the data do not determine are not counted, and are named below the table. Values that no atom can have, such as a negative U, are listed below the table: a model that fits best with one is not right yet.
+- **It weighs chance, and nothing else.** Free parameters also take up errors that all models share: a wrong peak shape, an impurity, absorption. So look where the models differ. If one or two short parts of the
+  pattern decide, ask first what else could be there. A model with 1.5 and 4.7 Bohr magnetons on equal atoms is not made right by its chi^2.
+- Crystals need the same list of reflections. Models of different symmetry merge them differently, so give all of them `merge: false` under `data`.
 
 ### A refinement in steps, and from Python
 
@@ -2128,7 +2262,8 @@ that were missed. **The prediction** should be good to a few tenths of a pixel. 
 cluster away from the corners and from the vectors found is a vector that was missed.
 
 **Twins, and crystals grown together.** If what one lattice leaves over lies on the same lattice turned another way, the crystal has
-a second part, and so on up to four. Every part is measured. Spots that touch are divided by their shapes; those that lie
+a second part, and so on up to four. In a cell that is nearly hexagonal, the spots of a second part can pass for satellites; so
+several vectors in a single crystal are held against fewer vectors in two parts, and the latter are taken when they explain as many spots. Every part is measured. Spots that touch are divided by their shapes; those that lie
 together, with more than 0.3 of their profiles in common, are measured as one, and the table says what each is made of:
 
 ```
@@ -2280,6 +2415,29 @@ cell for the k that has a satellite at every line. The merit compares the misfit
 few lines are often explained by several vectors; the list shows them all. The profile of the phase tells lines that overlap apart. If k = 0 explains
 some of them, the program says how many: lines on the cell itself come from a lower symmetry, from magnetic order with k = 0, or from a misfit of the model. Refine a Le Bail fit with each, or let `aperiodic magnetic` decide.
 
+#### From the whole pattern
+
+```bash
+aperiodic find-k nuclear_refined.yaml --profile                      # lines of symmetry, and the whole zone if it is small enough
+aperiodic find-k nuclear_refined.yaml --profile --along 0 1 0        # only (0 k 0), k from 0 to 1/2
+```
+
+uses every point of the pattern and not only the lines that stand out by themselves, so that weak and overlapping satellites count too. It needs a refined
+project of the crystal without satellites. For each trial vector all satellites get free heights that cannot be negative; the background and the heights of the main lines are
+free as well, so that what the nuclear model lacks under its own lines counts for no vector. All patterns with the phase are used together (`--pattern` picks one), down to
+`--dmin`; `--range` limits the positions.
+
+- `stands out` is what a vector takes off chi^2 over what as many free heights take off noise, in standard deviations. If so many vectors would find a fit like the best one in
+  noise, the program says that none stands out. This knows the noise only: lines of an impurity can make a vector stand out. Give the impurity as a phase, or leave its lines out with `exclude`.
+- The number in brackets is the standard uncertainty of k from the whole profile, with the heights free. Cell, zero and calibration are held at the values of the project, so
+  refine them first; k then has their errors too.
+- Near a simple fraction (denominators up to 6) chi^2 is compared with that of the fraction itself. Where the two are close, `--draws` patterns are drawn with the fraction and fitted in
+  the same way: the share of them that prefer another vector as much says whether the data exclude it.
+- `PROJECT_k.txt` has chi^2 along the line through the best vector, `PROJECT_k.png` draws it, with the pattern that is left and the satellites in it.
+
+A vector on a line or a plane of symmetry has fewer satellites than one beside it, which fits a little better and stands out less: the list shows both, and the simpler one is the one to begin with. A vector so near to 0 that its satellites
+lie within the main lines comes last: a profile that is not quite right makes one. The whole zone takes about a minute; if it would take longer, it is tried with the lines of large d only, or not at all, and the program says so. `--whole` asks for all of it.
+
 ### Scaling and absorption of measured intensities
 
 Intensities as they come from the integration, unmerged and with the direction of the beams, are scaled frame by frame and corrected for absorption
@@ -2308,7 +2466,15 @@ scaling:
 | `reject` | leaves out what differs from its equivalents by more than so many sigma, 3 or more |
 | `wavelength` | if it is not that of the project |
 
-R_int and R_meas are printed as measured, after the shape and at the end. The new intensities are in `_scaled.hkl`, a project with them in `_scaled.yaml`,
+R_int and R_meas are printed as measured, after the shape and at the end. A table then tells, for shells of d with equal numbers of possible reflections, for each
+order of satellites and for the spots of each part of a twin alone, how many reflections were measured and how many are different, the share of the possible ones,
+the mean I / sigma, R_int, R_meas and CC1/2, the correlation between the means of two random halves of the equivalents (Karplus and Diederichs, 2012). Satellites need their own line:
+they are weak, and an R_int of all reflections is that of the strong main ones.
+
+The table does not show absorption. If the crystal turns about one axis, equivalents often go through about the same thickness, so R_int is low while the intensities are wrong by a factor that changes with the angle;
+it goes into U. Give `crystal`, even if only the radius of a sphere. With `mu` or `contents` but no `crystal`, nothing is corrected and the program says how much a sphere of 0.05 mm would absorb.
+
+The new intensities are in `_scaled.hkl`, a project with them in `_scaled.yaml`,
 and `_scaled.png` shows the scales. The symmetry of the project must be right, since the scales come from its equivalents. Not for composite
 or commensurate crystals or electrons. Files of CrysAlis and SAINT were tried and those of
 `integrate`; the layout of XDS follows its description.
@@ -2600,6 +2766,23 @@ aperiodic magnetic job.yaml -k 1 0 0 -k 0 1 0 -k 0 0 1 --atoms U1=U4+
   the space group get no names.
 - The names of magnetic space groups are printed if `spglib` is installed.
 
+### All the arrangements that fit
+
+Data of a modulated order, of a powder above all, often fit several arrangements of the moments. After the ranking `--solve` therefore lists every minimum that its
+starts found with chi^2 within 5 % of the best (`--within 2`: another percentage; never less than three standard deviations), each arrangement once:
+
+```
+aperiodic magnetic job.yaml -k 0 0.31 0 --atoms Fe1=Fe3+ --solve 20 --waves free line circle collinear -o models
+```
+
+- `--waves` fits every group once for each of these kinds of order: `free` (no condition), `line`, `collinear`, `circle`, `coplanar` and `circle+coplanar`, as in the restraint
+  `waves`. The projects written, such as `magnetic_1a_circle.yaml`, contain this restraint. For groups without modulation there is only `free`.
+- Two arrangements are the same if one becomes the other by an operation of the structure before it ordered (another domain), by turning all moments round or
+  by a shift of the phase: neutrons without polarisation cannot tell these apart. With `--single-domain` only the inversion makes them the same.
+- Each comes with the root mean square moment of every atom and how the moment moves: on a line, round a circle or along two half-axes of an ellipse. Directions are parts along
+  a, b and c, the largest 1. At the end stands what all of them have in common: only that is known from these data.
+- Further minima of one group are written as `magnetic_1a_2.yaml` and so on. More starts find more of them; that no other was found proves nothing.
+
 ### Standard names of the representations
 
 The names come from ISO-IR, the tables behind ISODISTORT, which cover every k of all 230 space groups. They may be
@@ -2697,6 +2880,15 @@ aperiodic absorption job.yaml --neutrons --range 0.5 5                # over wav
 For X-rays it lists f' and f'' of the elements, their part in the absorption, how thick a sample may be, and the absorption edges.
 Put `radius` times the attenuation, the mu R that is printed, into a powder project as `muR`. For neutrons it gives the scattering lengths, and what is absorbed and
 what is scattered out of the beam; near a resonance, as of Cd or Gd, these go with the wavelength.
+
+Weigh the powder and measure how high it stands in the can, and no packing has to be guessed:
+
+```bash
+aperiodic absorption job.yaml --mass 4.8 --height 45 --radius 4.6     # g and mm; the inner radius, not the diameter
+```
+
+It says how much of the crystal's density this is; more than all of it is refused. For time of flight it calculates at 1 A, as `muR` is meant there. The wall of the can is not included.
+Hold this `muR`: a refined one does nearly the same to a pattern as the U of all atoms together, so that neither can be believed.
 
 Two atoms such as Fe and Co, or two that share a site, are told apart best just below the edge of one of them, where its f' is lowest. The f' and f'' are those of
 free atoms (D. T. Cromer & D. A. Liberman). Within some 50 eV of an edge they depend on the neighbours of the atom and on its charge, and have to be measured: give them
@@ -3146,6 +3338,31 @@ aperiodic compare srtio3.cif batio3.cif --replace Ba=Sr       # of the same type
   the same number of atoms: a superstructure is compared with its parent by `aperiodic modes`.
 - `--lattice 0.2` allows lattices that are less alike: the lengths of the primitive cells may differ by this part after both have the same volume.
 
+### A superstructure as a modulated structure
+
+A structure solved in a supercell often needs far fewer parameters as a modulated one, because the superspace group ties together
+atoms that no operation of the supercell does. `--modulated` writes it so, and `--supercell` goes the other way:
+
+```
+aperiodic transform job.yaml --modulated                        # the strongest q, the shortest axes that fit
+aperiodic transform job.yaml --modulated 0,2/5,0 --axes a,b/5,c # this q, by this basic cell
+aperiodic transform job.yaml --modulated --harmonics 1 --tolerance 0.05
+aperiodic transform job_modulated.yaml --supercell              # an ordinary structure again
+```
+
+- The atoms that nearly repeat with the basic cell become one atom with waves through all their positions, U, occupancies and moments. An atom that some
+  of the cells lack gets a crenel; its edges are only known to lie between two cells. Without `--harmonics` the structure stays the same,
+  and the command calculates |F| of both and says how far they agree.
+- It then looks for operations of superspace that the supercell does not show. `--tolerance` says how far, in A, the atoms may be from them; after a refinement take something like
+  the esds of the positions, 0.01 to 0.1. The atoms are averaged over what is found, so |F| changes a little. Compare the refinements of both: if the waves tell all, the R factors
+  are hardly higher with many parameters fewer. `aperiodic rank` puts them side by side.
+- U that differ from cell to cell by less than a fifth of the tolerance (in A^2) are averaged. If they differ by more they get waves, which `--harmonics` or a larger tolerance avoids.
+- The project has `commensurate: {t0: ...}`. For a structure that is in truth incommensurate take this line out, give the measured q, and give the data their
+  satellite indices. The indices of single-crystal data go on through `transform` in the block `data`; a powder pattern needs nothing, and where the positions
+  are refined the waves of displacement join them.
+- Restraints, riding atoms, twin laws, and what `refine` says of single atoms are not carried over; the command names what it left out.
+- Only one q is possible. If none tells the basic cells apart, choose a larger basic cell, for example `--axes a,b/2,c` in place of `a/2,b/2,c`.
+
 ### Subgroups that explain a pattern
 
 Lines that the space group of a model forbids can mean a lower symmetry with the same cell. `--subgroups --lines` counts, for every subgroup, how many of the lines
@@ -3380,7 +3597,7 @@ Least squares; writes \_refined.yaml and .cif.
 | `project` | the project file |
 | `--cycles CYCLES` | the most cycles |
 | `-o`, `--output OUTPUT` | output name without extension |
-| `--plot` | powder: also draw the fit (.png) |
+| `--plot` | also draw the fit (.png); of a crystal observed against calculated intensities |
 | `--anisotropic ATOM [ATOM ...]` | crystals: give these atoms six U first; '\*' is every atom but hydrogen |
 
 ### series
@@ -3584,6 +3801,8 @@ Representation analysis: the magnetic groups possible with one or several propag
 | `--seen H,K,L [H,K,L ...]` | magnetic reflections that were seen, in the indices of the nuclear cell: 1/2,0,1. Groups in which one of them is impossible for these atoms are left out |
 | `--absent H,K,L [H,K,L ...]` | magnetic reflections that are missing: does the group explain it? A missing one rules no group out |
 | `--solve [STARTS]` | fit the moments of every group to the data of the project from this many starts (8), and rank the groups |
+| `--waves {free,line,collinear,circle,coplanar,circle+coplanar} [{free,line,collinear,circle,coplanar,circle+coplanar} ...]` | --solve with moments of these kinds, each in turn: every atom on a line of its own, all on one direction, every atom round a circle, all in one plane |
+| `--within PERCENT` | --solve: list the different arrangements of the moments whose chi^2 is within this of the best (5) |
 | `--single-domain` | single crystal: without it, --seen and --absent look at all domains, and --solve takes equal amounts of the domains that the order can form |
 | `--seed SEED` | another number gives other starts |
 | `--phase PHASE` | powder: which phase |
@@ -3803,8 +4022,16 @@ Search the propagation vector that explains extra lines of a powder pattern.
 | `--phase PHASE` | which phase of the project |
 | `--range FROM TO` | use the lines in this range only |
 | `--least LEAST` | standard deviations a line has to stand out by (5) |
-| `--step STEP` | mesh of the search (0.02) |
+| `--step STEP` | mesh of the search in single lines (0.02) |
 | `--best BEST` | how many to list (10) |
+| `--profile` | use the whole pattern instead of single lines: free heights at every trial vector |
+| `--along K1 K2 K3` | with --profile: only vectors along this line, such as 0 1 0 |
+| `--start K1 K2 K3` | where that line begins (0 0 0) |
+| `--end END` | so many times --along is its length (0.5) |
+| `--whole` | with --profile: try the whole zone also if that takes long |
+| `--dmin DMIN` | with --profile: lines down to this d in A (1.4) |
+| `--draws N` | with --profile: patterns to draw for the comparison with simple fractions (100); 0 for none |
+| `-o`, `--output OUTPUT` | with --profile: name of the table and the drawing (PROJECT\_k) |
 
 ### integrate
 
@@ -4150,6 +4377,20 @@ Refine again and again, freeing parameters and changing the project between, as 
 | `-o`, `--output OUTPUT` | output name without extension |
 | `--plot` | powder: also draw the last fit (.png) |
 
+### rank
+
+Refine several models against the same data, side by side, and tell which fits best for its number of parameters.
+
+| argument | meaning |
+|---|---|
+| `projects` | two projects or more; they are not changed |
+| `-o`, `--output OUTPUT` | folder for the refined projects and the table (ranked) |
+| `--data FILE [FILE ...]` | refine every model against each of these files in place of its own, one table for each: several temperatures, say |
+| `--own-range` | leave each model its own limits and exclude; otherwise all get the range that they have in common |
+| `--cycles CYCLES` | most cycles of each refinement |
+| `--processes PROCESSES` | how many at a time (as many as there are processors) |
+| `--plot` | write what `refine --plot` writes for each model, not only its project |
+
 ### rmc
 
 Reverse Monte Carlo: a large box of atoms, moved at random until its G(r), F(Q) and Bragg peaks are those measured.
@@ -4395,6 +4636,7 @@ Where a fit is bad, whether its esds are right, and which held parameters would 
 | `--only NAME [NAME ...]` | look at these parameters, such as '\*.occ' |
 | `--most N` | how many parameters to list (15); 0 leaves them out, which is quicker with 'dynamical' |
 | `--try N` | refine with each of the first N of them, to see what they really do (0) |
+| `--waves` | refine also with a wave of the occupancy in place of every crenel, and compare |
 | `--wilson` | only the statistics of a crystal's intensities |
 | `-o`, `--output OUTPUT` | name of the drawing (PROJECT\_check.png) |
 
@@ -4411,7 +4653,7 @@ The sum, average or difference of powder patterns, with its esds, and whether th
 | `--outliers N` | leave out what lies more than N esds from the median of three or more, and make up for it |
 | `--join` | with --average: over all that any of them covers, as for a pattern measured in parts |
 | `--limits FROM TO` | only between these positions |
-| `--format {auto,brml,cif,d1a,gsas,midas,ras,raw,steps,uxd,xrdml,xy}` | of the files (auto) |
+| `--format {auto,brml,cif,d1a,gsas,igor,midas,ras,raw,steps,uxd,xrdml,xy}` | of the files (auto) |
 | `--bank BANK` | which bank or scan of each file |
 | `-o`, `--output OUTPUT` | name of the new file, a .xye (combined) |
 
@@ -4495,7 +4737,9 @@ How strongly a substance absorbs X-rays or neutrons, the dispersion corrections 
 | `--range FROM TO` | a table and a drawing over these energies in keV, for neutrons over wavelengths in A |
 | `--neutrons` | in place of X-rays |
 | `--packing PART` | of the volume that the powder fills, about 0.6 (1) |
-| `--radius RADIUS` | of a capillary, mm |
+| `--radius RADIUS` | of a capillary or can inside, mm |
+| `--mass G` | of the powder in a can, g: with --height and --radius in place of --packing |
+| `--height MM` | to which the powder fills the can, mm |
 | `--thickness THICKNESS` | of a plate, mm |
 | `-o`, `--output OUTPUT` | start of the names of the table and the drawing |
 
@@ -4637,6 +4881,10 @@ The same crystal in another cell, origin or modulation vector, and the subgroups
 | `--lines PROJECT` | with --subgroups: how many lines of a powder pattern each explains; the project is one after `lines` |
 | `--pattern PATTERN` | which pattern of that project |
 | `--twin` | single crystal: with the lost point operations as twin laws, all domains equal |
+| `--modulated [Q]` | write a superstructure as a modulated one, with this q in the basic cell that --axes gives, 0,1/3,0; without them the strongest q and the shortest axes that fit |
+| `--harmonics N` | with --modulated: no waves above this order; the structure is then only nearly the same |
+| `--tolerance A` | with --modulated: operations of superspace that hold within this distance are symmetry (0.01 A) |
+| `--supercell` | the other way: write a commensurate modulated structure as an ordinary one in its supercell |
 | `--phase PHASE` | powder: which phase |
 | `-o`, `--output OUTPUT` | the new project; its data are written beside it |
 

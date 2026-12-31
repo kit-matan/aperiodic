@@ -20,7 +20,12 @@ import numpy as np
 KINDS = {"distance": (2, 0.02), "apart": (2, 0.02), "bump": (None, 0.02), "angle": (3, 2.0),
          "torsion": (4, 5.0), "chiral": (4, 0.1), "planar": (None, 0.02),
          "similar_U": (None, 0.04), "rigid_bond": (None, 0.01),
-         "isotropic_U": (None, 0.1), "sum": (None, 0.01)}                         # atoms, usual esd
+         "isotropic_U": (None, 0.1), "sum": (None, 0.01),
+         "waves": (None, 0.02)}                         # atoms, usual esd
+WAVES = {"line": "the moment of each atom stays on a line of its own",
+         "collinear": "the moments of all these atoms have one direction",
+         "circle": "the moment of each atom goes round a circle",
+         "coplanar": "the moments of all these atoms lie in one plane"}
 KEYS = {*KINDS, "esd", "atoms", "within", "shear", "value", "ratio"}
 CONTACT, POLAR = 0.5, 0.9            # Angstrom: `bump` lets atoms come nearer than their van der
                                      # Waals radii by this, and by this where there may be a
@@ -80,6 +85,7 @@ class Restraints:
         {rigid_bond: [C*], esd: 0.01}
         {isotropic_U: [O1], esd: 0.1}
         {sum: {Fe.occ: 1, Co.occ: 1}, value: 1, esd: 0.001}
+        {waves: [circle, coplanar], atoms: [Fe*], esd: 0.02}   of the moments; WAVES has them all
     """
 
     def __init__(self, structure):
@@ -125,6 +131,24 @@ class Restraints:
             if len(what) < 4:
                 raise ValueError("planar: three atoms always lie in a plane")
             atoms, extra["labels"] = [parse_atom(st, a) for a in what], [" ".join(map(str, what))]
+        elif kind == "waves":
+            what = [what] if isinstance(what, str) else list(what or [])
+            wrong = [w for w in what if w not in WAVES]
+            if wrong or not what:
+                raise ValueError(f"waves: {', '.join(WAVES)}, or several of them"
+                                 + (f"; not '{wrong[0]}'" if wrong else ""))
+            chosen, atoms = block.pop("atoms", None) or ["*"], []
+            for pattern in [chosen] if isinstance(chosen, str) else chosen:
+                hits = [i for i, a in enumerate(st.atoms) if fnmatchcase(a.label, str(pattern))
+                        and (len(a.moment_mod) if {*what} & {"line", "circle"} else a.magnetic)]
+                if not hits:
+                    raise ValueError(f"waves: '{pattern}' matches no atom with a "
+                                     + "modulated " * bool({*what} & {"line", "circle"}) + "moment")
+                atoms += [i for i in hits if i not in atoms]
+            if st.subsystems:
+                raise ValueError("waves: not for a composite")
+            return self._closed(kind, block, {"kind": kind, "target": what, "esd": esd,
+                                              "atoms": atoms})
         elif kind == "sum":
             unknown = set(what) - set(self.names)
             if unknown:
@@ -157,9 +181,14 @@ class Restraints:
         if kind != "sum":
             for group in [atoms] if kind == "planar" else atoms:
                 st.alone([a[0] if isinstance(a, tuple) else a for a in group], kind)
+        return self._closed(kind, block, {"kind": kind, "target": what, "esd": esd,
+                                          "atoms": atoms, **extra})
+
+    @staticmethod
+    def _closed(kind, block, item):
         if block:
             raise ValueError(f"{kind}: '{sorted(block)[0]}' does not belong here")
-        return {"kind": kind, "target": what, "esd": esd, "atoms": atoms, **extra}
+        return item
 
     def _pairs(self, kind, chosen, block):
         """Atoms closer than `within`, or bonded to each other or to a common third atom."""
@@ -210,6 +239,8 @@ class Restraints:
                          1 / len(value))]
                 self.found.append((f"planar {item['labels'][0]}: rms deviation", 0.0,
                                    float(np.sqrt((value**2).mean())), item["esd"]))
+            elif kind == "waves":
+                rows = self._waves(item)
             elif kind == "sum":
                 index = [self.names.index(n) for n in item["atoms"]]
                 c = np.array(list(item["atoms"].values()), float)
@@ -233,6 +264,73 @@ class Restraints:
         """(what, target, value, esd) of every restraint, as evaluated last."""
         self.evaluate()
         return self.found
+
+    def _waves(self, item):
+        """The mean moments and the sines and cosines of the waves are vectors in a line or a
+        plane; those of one wave can make a circle. What sticks out of the best line or plane is
+        the residual, in Bohr magnetons."""
+        st, rows = self.structure, []
+        unit = st.cell.direct / st.cell.lengths[:, None]
+        turns = {tuple(np.round(op.R3 * np.linalg.det(op.R3)).astype(int).ravel())
+                 for op in st.group.operations}
+        turns = [st.cell.direct.T @ np.reshape(R, (3, 3)) @ np.linalg.inv(st.cell.direct.T)
+                 for R in sorted(turns)]
+        vectors, slopes = [], []
+        for i in item["atoms"]:
+            atom, first = st.atoms[i], len(vectors)
+            if atom.moment.any():
+                J = np.zeros((3, st.lead + len(self.names)))
+                for x, along in zip("xyz", unit):
+                    J[:, st.lead + self.names.index(f"{atom.label}.m{x}")] = along
+                vectors.append(atom.moment @ unit)
+                slopes.append(J)
+            for n, wave in enumerate(atom.moment_mod, 1):
+                for part, v in zip("sc", wave):
+                    J = np.zeros((3, st.lead + len(self.names)))
+                    for x, along in zip("xyz", unit):
+                        J[:, st.lead + self.names.index(f"{atom.label}.m{x}{part}{n}")] = along
+                    vectors.append(v @ unit)
+                    slopes.append(J)
+                if "circle" in item["target"]:
+                    (S, C), (dS, dC) = vectors[-2:], slopes[-2:]
+                    size = np.sqrt(S @ S + C @ C) + 1e-6
+                    value = np.array([S @ S - C @ C, 2 * S @ C]) / (2 * size)
+                    D = np.array([S @ dS - C @ dC, S @ dC + C @ dS]) / size \
+                        - np.outer(value, S @ dS + C @ dC) / size**2
+                    rows.append((-value, D, 1.0))
+                    self._tell(item, f"circle {atom.label}", value)
+            if "line" in item["target"]:
+                rows.append(self._flat(vectors[first:], slopes[first:], [np.eye(3)], 1))
+                self._tell(item, f"line {atom.label}", rows[-1][0])
+        for kind, size in ("collinear", 1), ("coplanar", 2):
+            if kind in item["target"] and len(vectors) >= size:
+                rows.append(self._flat(vectors, slopes, turns, size))
+                self._tell(item, kind, rows[-1][0])
+        return rows
+
+    def _tell(self, item, what, residual):
+        self.found.append((f"waves {what}: off by", 0.0, float(abs(residual).max()),
+                           item["esd"]))
+
+    @staticmethod
+    def _flat(vectors, slopes, turns, size):
+        """How far the vectors and their images are from one line (`size` 1) or plane (2)."""
+        m = len(vectors)
+        v = np.concatenate([np.array(vectors) @ Q.T for Q in turns])
+        D = np.concatenate([np.einsum("yx,vxp->vyp", Q, np.array(slopes)) for Q in turns])
+        spread, axes = np.linalg.eigh(v.T @ v)
+        axes = axes.T[::-1]                              # the widest first
+        spread = spread[::-1]
+        along, moved = v @ axes.T, np.einsum("yx,vxp->vyp", axes, D)
+        value, J = along[:, size:], moved[:, size:].copy()
+        for a in range(size):                            # the line or plane turns with them
+            for k in range(size, 3):
+                gap = spread[a] - spread[k]
+                if gap > 1e-9 * spread[0]:
+                    turn = (along[:, k] @ moved[:, a] + along[:, a] @ moved[:, k]) / gap
+                    J[:, k - size] -= along[:, a, None] * turn
+        fewer = 2 * (m - 1) if size == 1 else m - 2      # parameters that this leaves out
+        return -value.ravel(), J.reshape(value.size, -1), fewer / value.size
 
     def _points(self, atoms):
         """Positions (t, atoms, 3), their derivatives, and where along t all atoms exist."""

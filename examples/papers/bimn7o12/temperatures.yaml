@@ -1,0 +1,8 @@
+title: BiCu0.1Mn6.9O12, the helix between 150 and 377 K
+vary: T
+unit: K
+files: "{}K.gss"
+starts: {300: helix_refined.yaml}
+output: temperatures
+formulas: {"displacement of Bi (A)": "sqrt(3) * helix:Bi.xs1 * helix:a"}
+plot: ["helix:q3", "displacement of Bi (A)"]

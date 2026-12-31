@@ -6,6 +6,7 @@ from pathlib import Path
 import yaml
 
 from . import figures
+from .beside import powders
 from .project import PowderProject, Project, dump
 
 
@@ -48,9 +49,11 @@ def plot(args):
             raise ValueError(f"{out}: the ending names the format: "
                              + " ".join((*figures.PICTURES, *figures.OTHERS)))
     r, yc = fitted(p)
-    chosen = [i for i, pat in enumerate(r.patterns) if args.pattern in (None, pat.name)]
+    chosen = [i for i, pat in enumerate(r.patterns) if args.pattern in (None, pat.name)
+              and powders([pat])]
     if not chosen:
-        raise ValueError("--pattern: there are " + ", ".join(pat.name for pat in r.patterns))
+        raise ValueError("--pattern: of powders there are "
+                         + ", ".join(pat.name for pat in powders(r.patterns)))
     written = []
     for i in chosen:
         start = sum(len(pat.x) for pat in r.patterns[:i])
