@@ -397,6 +397,7 @@ class Reverse:
                                      "pattern")
                 number = int(block.get("pattern", 1)) - 1
                 if not 0 <= number < len(self.refinement.patterns) or \
+                        self.refinement.patterns[number].signed or \
                         (number, self.phase) not in self.refinement.peaks:
                     raise ValueError(f"data {k}: no pattern {number + 1} with {self.phase}")
                 out.append(bragg(crowd, self.refinement, number, self.phase, block, spread))

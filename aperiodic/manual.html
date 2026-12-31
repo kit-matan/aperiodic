@@ -71,6 +71,7 @@ th, td { border-bottom: 1px solid var(--line); padding: .35rem .8rem .35rem 0; t
 </li>
 <li><a href="#powder-patterns">Powder patterns</a><ul>
 <li><a href="#the-keys-of-a-powder-project">The keys of a powder project</a></li>
+<li><a href="#a-crystal-beside-the-powder">A crystal beside the powder</a></li>
 <li><a href="#drawings-for-publications">Drawings for publications</a></li>
 <li><a href="#the-whole-refinement-as-one-cif">The whole refinement as one CIF</a></li>
 <li><a href="#patterns-added-up-or-subtracted">Patterns added up or subtracted</a></li>
@@ -1650,6 +1651,53 @@ variance. <code>sigd</code> adds sigd/d^2, which is GSAS-II's <code>sig-q</code>
 <p>GSAS-II puts the rising edge of the Lorentzian part of a time-of-flight peak behind the peak instead of before it. Instrument
 parameters that were calibrated with it are right only with the same shape: <code>gsas_shape: true</code>, which its import sets. For a
 calibration of your own leave it out.</p>
+<h3 id="a-crystal-beside-the-powder">A crystal beside the powder</h3>
+<p>Reflections of a single crystal can be refined together with powder patterns of the same phase. For a magnetic structure the two complete each other: the powder has nuclear and magnetic peaks on one scale and
+says how large the moments are; the crystal has apart what overlaps in a powder and says where they point, even if only satellites were measured. The crystal is a block among the <code>patterns</code>:</p>
+<pre><code class="language-yaml">patterns:
+  - {name: powder, file: powder.xye, radiation: neutron, wavelength: 2.4, background: 6}
+  - name: crystal
+    crystal: Fe                      # the phase
+    radiation: neutron
+    wavelength: 1.2
+    data: {file: satellites.hkl, format: hklm}
+    refine: {scale: 1.0, twin: {laws: [[[1, 0, 0], [0, -1, 0], [0, 0, 1]]], fractions: [0.5]}}
+refine:
+  free:
+    - [&quot;powder/b*&quot;, &quot;*:scale&quot;]
+    - [&quot;Fe:*.m*&quot;, &quot;crystal/Fe:twin2&quot;]
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>crystal</code></td>
+<td>name of its phase, which gives it the cell, the symmetry, the atoms and the moments</td>
+</tr>
+<tr>
+<td><code>data</code></td>
+<td>as in <a href="#data-of-a-single-crystal">the project of a crystal</a>, one set for each block; several blocks are several crystals</td>
+</tr>
+<tr>
+<td><code>refine</code></td>
+<td>what belongs to these data alone: <code>scale</code>, <code>extinction</code>, <code>twin</code>, <code>weights</code> and the like. <code>free</code> and <code>fix</code> belong to the whole project</td>
+</tr>
+<tr>
+<td><code>radiation</code>, <code>wavelength</code>, <code>name</code>, <code>weight</code></td>
+<td>as for a pattern; <code>weight</code> multiplies all its weights</td>
+</tr>
+</tbody>
+</table>
+<p>The parameters of the crystal are named <code>crystal/Fe:scale</code>, <code>crystal/Fe:extinction</code>, <code>crystal/Fe:twin2</code>. chi^2 is the sum over both sets of data, each point and each reflection with its own weight, so sigmas
+that are too small in one of them give it too much say: compare the S of each, and correct the <code>weights</code> of the crystal or its <code>weight</code> first. The indices of the reflections do not depend on
+the cell and q, which the powder alone determines. <code>refine</code> prints R1 and wR2 of the crystal, also by the order of the satellites, and writes its intensities to <code>NAME_crystal.hkl.txt</code>.</p>
+<p><code>magnetic --solve</code> takes such a project too: every arrangement is refined against both, the crystal with equal amounts of the domains that its order gives it (<code>--single-domain</code> if it
+has one only). Often one arrangement is left of those that a powder alone allows.</p>
 <h3 id="drawings-for-publications">Drawings for publications</h3>
 <p><code>refine --plot</code> draws a quick picture. <code>aperiodic plot</code> draws the refined project again, without refining it, as a journal wants it, or writes the same drawing for
 another plotting program:</p>
@@ -4698,7 +4746,7 @@ the company that runs its model: keep data out of the folder that must not leave
 </tr>
 <tr>
 <td><code>--plot</code></td>
-<td>powder: also draw the fit (.png)</td>
+<td>also draw the fit (.png); of a crystal observed against calculated intensities</td>
 </tr>
 <tr>
 <td><code>--anisotropic ATOM [ATOM ...]</code></td>

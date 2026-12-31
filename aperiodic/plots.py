@@ -43,6 +43,23 @@ def plot_pattern(path, r, i, yc):
     fig.savefig(path, dpi=200)
 
 
+def plot_crystal(path, H, I, sigma, Ic):
+    """Observed against calculated intensities of the reflections of a crystal."""
+    fig = _figure((5, 5))
+    ax = fig.add_subplot()
+    order = abs(H[:, 3:]).sum(axis=1)
+    for k, m in enumerate(np.unique(order)):
+        one = order == m
+        ax.errorbar(Ic[one], I[one], sigma[one], fmt="os^vD"[k % 5], ms=3, lw=.6, color=f"C{k}",
+                    label="main reflections" if m == 0 else f"satellites of order {m}")
+    top = 1.05 * max(Ic.max(), I.max())
+    ax.plot([0, top], [0, top], "k", lw=.6)
+    ax.set(xlabel="calculated intensity", ylabel="observed intensity")
+    if order.any():
+        ax.legend(frameon=False)
+    fig.savefig(path, dpi=200)
+
+
 def plot_backgrounds(path, curves):
     """(title, pattern, places, levels, curve) of each pattern, one below the other."""
     shown = curves[:8]

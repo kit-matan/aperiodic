@@ -18,6 +18,7 @@ from .data import (absent_in_twin, absent_spots, equivalent_to, exactly, merge, 
 from .dynamical import KEYS as DYNAMICAL
 from .dynamical import DynamicalRefinement, Experiment
 from .geometry import Bonding
+from .beside import CrystalPattern, read_crystal, updated_crystal
 from .joint import JointData, JointRefinement
 from .lines import LineFit
 from .multipole import KEYS as MULTIPOLE
@@ -244,7 +245,8 @@ def with_paths(doc, folder, new):
         doc["data"] = [there(b) for b in doc["data"]] if isinstance(doc["data"], list) \
             else there(doc["data"])
     if doc.get("patterns"):
-        doc["patterns"] = [there(b) for b in doc["patterns"]]
+        doc["patterns"] = [{**there(b), "data": there(b["data"])} if "crystal" in b else there(b)
+                           for b in doc["patterns"]]
     for key in "scaling", "solvent", "hirshfeld":
         if isinstance(doc.get(key), dict):
             doc[key] = there(doc[key])
@@ -751,6 +753,8 @@ def _updated_pattern(old, pat):
     """The block of a pattern with its present values."""
     if isinstance(pat, PairPattern):
         return _updated_pairs(old, pat)
+    if isinstance(pat, CrystalPattern):
+        return updated_crystal(old, pat)
     new = {**old, "profile": {k: round(v, 9) for k, v in pat.profile.items()},
            "zero": round(pat.zero, 7), "background": _rounded(pat.background)}
     if pat.background_inverse is not None:
@@ -879,6 +883,9 @@ class PowderProject:
             _known(block, set(block), "patterns")
             block = dict(block)
             where = f"pattern {block.get('name', '?')}"
+            if "crystal" in block:
+                out.append(read_crystal(block, where, self.phases, self.folder))
+                continue
             if block.get("pairs"):
                 out.append(self._pairs(block, where, points))
                 continue
@@ -1269,6 +1276,17 @@ def subgroup_document(doc, before, after, supercell, phase=None, vectors=()):
                 block = {"name": phase, **new, **({"mmax": orders} if group.modulated else {})}
             phases.append(block)
         for block in doc.get("patterns") or []:
+            if block.get("crystal") == phase:
+                data = _subgroup_data({**block, "radiation": "neutron"}, after, supercell, vectors)
+                if data is None:
+                    notes.append(f"the crystal {block.get('name', '')}: its reflections need other indices")
+                    continue
+                own = dict(block.get("refine") or {})
+                _smaller_scale(own, volume)
+                if volume > 1.5 and own.pop("twin", None):
+                    notes.append(f"'twin' of {block.get('name', '')}, whose laws are for the smaller cell")
+                patterns.append({**block, "data": data, "refine": own})
+                continue
             own = (block.get("phases") or {}).get(phase)
             if own and not np.array_equal(supercell, np.eye(3)):
                 own = dict(own)
@@ -1299,13 +1317,9 @@ def subgroup_document(doc, before, after, supercell, phase=None, vectors=()):
                 if same or k not in {"fix", "free", *TIES}}
     for key in {"fix", "free", "links", "equations", "bounds"} & set(settings):
         settings[key] = relabelled(settings[key], names)
-    if volume > 1.5:
-        for key, power in ("scale", 1), ("extinction", 2):       # of |F|, of |F|^2
-            if settings.get(key) and (key == "scale" or    # the other model has the volume
-                                      settings.get("extinction_model", "shelx") == "shelx"):
-                settings[key] = float(settings[key] / volume**power)
-        if settings.pop("twin", None):
-            notes.append("'twin', whose laws are for the smaller cell")
+    _smaller_scale(settings, volume)
+    if volume > 1.5 and settings.pop("twin", None):
+        notes.append("'twin', whose laws are for the smaller cell")
     if not same and {"fix", "free", *TIES} & set(doc.get("refine") or {}):
         notes.append("'fix', 'free', 'links' and 'equations', because there are more independent atoms than before")
     if settings:
@@ -1313,6 +1327,16 @@ def subgroup_document(doc, before, after, supercell, phase=None, vectors=()):
     if "cell_esd" in doc and volume < 1.5:
         new["cell_esd"] = doc["cell_esd"]
     return new, notes
+
+
+def _smaller_scale(settings, volume):
+    """The scale and the extinction of a crystal for a cell that is so many times larger."""
+    if volume < 1.5:
+        return
+    for key, power in ("scale", 1), ("extinction", 2):           # of |F|, of |F|^2
+        if settings.get(key) and (key == "scale" or        # the other model has the volume
+                                  settings.get("extinction_model", "shelx") == "shelx"):
+            settings[key] = float(settings[key] / volume**power)
 
 
 def _subgroup_data(doc, after, supercell, vectors):

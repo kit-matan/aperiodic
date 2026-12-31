@@ -161,7 +161,7 @@ def _pattern(project, i, pat, yc, r=None):
     """One pattern as the page draws it, with what the mouse can set in it."""
     block = project.doc["patterns"][i]
     everything = {k: v for k, v in block.items() if k not in ("limits", "exclude")}
-    whole = PowderProject({"patterns": [everything]}, project.folder).patterns()[0]
+    whole = pat if block.get("crystal") else PowderProject({"patterns": [everything]}, project.folder).patterns()[0]
     rest = ~np.isin(whole.x, pat.x)
     phases = [] if pat.signed or r is None else r.phases_in(pat)
     return {"name": getattr(pat, "name", None) or f"pattern {i + 1}",
@@ -197,6 +197,8 @@ def marked(project, number, limits=None, exclude=None, points=None, add=None, dr
     if not 0 <= int(number) < len(blocks):
         raise ValueError("there is no such pattern")
     b = blocks[int(number)]
+    if b.get("crystal"):
+        raise ValueError("the reflections of a crystal have no ranges and no background")
     if b.get("pairs") and (points is not None or add is not None or drop is not None):
         raise ValueError("a pair distribution function has no background points and no lines")
 

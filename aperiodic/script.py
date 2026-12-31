@@ -14,6 +14,7 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from types import SimpleNamespace
 
+from .beside import CrystalPattern
 from .project import PowderProject, Project, dump, with_paths
 
 STEP = {"name", "copy", "set", "free", "fix", "cycles", "save"}
@@ -202,6 +203,10 @@ class Job:
         if not self.powder:
             return {"H": r.data.H, "Io": r.data.I, "sigma": r.data.sigma, "Ic": self.result.Ic}
         i = self._index(r, pattern)
+        if isinstance(r.patterns[i], CrystalPattern):
+            data = r.patterns[i].data
+            return {"H": data.H, "Io": data.I, "sigma": data.sigma,
+                    "Ic": self.pattern(pattern).calculated}
         found = {ph.name: ph for ph in r.phases_in(r.patterns[i])}
         if phase is None and len(found) == 1:
             phase = next(iter(found))

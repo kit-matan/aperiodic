@@ -50,6 +50,7 @@
 | `complete.py` | light elements told apart, hydrogens placed |
 | `modulate.py` | modulated structures from the peaks of a powder |
 | `moments.py` | the moments of every magnetic group fitted from random starts |
+| `beside.py` | reflections of a crystal beside powder patterns in one refinement |
 | `arrangements.py` | whether two arrangements of moments are the same, and an arrangement in words |
 | `composite.py` | the subsystems of a composite crystal |
 | `dynamical.py`, `pets.py` | dynamical electron diffraction; the files of PETS2 |

@@ -2,6 +2,11 @@
 
 What a user notices. The numbers before 1.0 may still bring changes of the project file; they are named here.
 
+## 0.84.0
+
+- Powder patterns and reflections of a crystal in one refinement: a block with `crystal: PHASE` among the `patterns`. `magnetic --solve` uses both, too.
+- `refine --plot` draws observed against calculated intensities of a crystal; it was refused.
+
 ## 0.83.0
 
 - `magnetic --solve` lists every different arrangement of the moments that fits nearly as well as the best (`--within`), says how the moments move in each, and what all have in common.

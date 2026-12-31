@@ -5,6 +5,7 @@ import re
 
 import numpy as np
 
+from .beside import powders
 from .figures import across
 from .project import PowderProject, Project
 from .readers import read
@@ -33,12 +34,14 @@ def curves(path, what="observed", axis="own", wavelength=None):
         if what != "observed" and not project.phases:
             raise ValueError(f"{path.name}: without a phase only what was observed can be shown")
         if what == "observed":
-            patterns = project.patterns()
+            patterns = powders(project.patterns())
             ys = [pat.y for pat in patterns]
         else:
             r = project.refinement()
             patterns, yc = r.patterns, r.calculate()[0]
             ys = np.split(yc, np.cumsum([len(pat.x) for pat in patterns])[:-1])
+            kept = powders(patterns)
+            patterns, ys = kept, [y for pat, y in zip(patterns, ys) if pat in kept]
             if what == "difference":
                 ys = [pat.y - y for pat, y in zip(patterns, ys)]
         out = []

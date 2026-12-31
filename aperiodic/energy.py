@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .beside import powders
 from .neutrons import THERMAL, _tables, atomic_weight, incoherent, nuclide, scattering_length
 from .scaling import attenuation_table
 
@@ -99,7 +100,7 @@ def sample(args):
     if isinstance(p, PowderProject):
         r = p.refinement()
         st = ordinary_phase(r.phases, args.phase).structure
-        fixed = [q for q in r.patterns if q.unit != "us"]
+        fixed = [q for q in powders(r.patterns) if q.unit != "us"]
         radiation = (fixed or r.patterns)[0].radiation
         wavelength = fixed[0].wavelength[0] if fixed else None
     else:

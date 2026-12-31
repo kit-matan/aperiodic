@@ -146,6 +146,11 @@ class _Search:
                     not (self.folder / str(block["file"])).is_file():
                 self.add(f"{where}/file", f"there is no file {self.folder / str(block['file'])}")
                 continue
+            if isinstance(block, dict) and "crystal" in block:
+                if not self.found:                   # it needs its phase
+                    self.attempt(where, PowderProject({"phases": phases, "patterns": [block]},
+                                                      self.folder).patterns)
+                continue
             self.attempt(where, PowderProject({"patterns": [block]}, self.folder).patterns)
             for name in set((isinstance(block, dict) and block.get("phases")) or {}) - names:
                 self.add(f"{where}/phases", f"there is no phase {name!r} "

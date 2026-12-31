@@ -32,10 +32,11 @@ from .geometry import Geometry
 from .model import with_tensors
 from .neutrons import scattering_length
 from .arrangements import ALIKE as SAME, Arrangement
+from .beside import powders
 from .moments import domain_laws, largest_moment, moment_sizes, of_crystal, of_powder
 from .plots import (plot_backgrounds, plot_calibration, plot_distances, plot_folded, plot_layer,
-                    plot_lines, plot_path, plot_pattern, plot_plane, plot_profile, plot_series,
-                    plot_simulation, plot_stack, plot_superspace, plot_valences)
+                    plot_crystal, plot_lines, plot_path, plot_pattern, plot_plane, plot_profile,
+                    plot_series, plot_simulation, plot_stack, plot_superspace, plot_valences)
 from .project import (TIES, PowderProject, Project, dump, from_shelx, listing, number,
                       other_hand, solved_document, subgroup_document, unsolved, with_paths, write_cif,
                       write_powder_cif)
@@ -190,6 +191,14 @@ def _hkl(h):
 
 def show_patterns(r, statistics):
     for pat, (name, s) in zip(r.patterns, statistics.items()):
+        if "crystal" in s:
+            print(f"{name}: a crystal of {pat.phase}, {pat.radiation}, {len(pat.x)} reflections, "
+                  f"{s['n_observed']} of them observed; R1 {s['R1']:.4f}, wR2 {s['wR2']:.4f}, "
+                  f"S {s['goof']:.2f}")
+            if len(s["by_order"]) > 1:
+                print("  " + ", ".join(f"m {m}: {v['n']} reflections, R1 {v['R1']:.4f}"
+                                       for m, v in s["by_order"].items()))
+            continue
         print(f"{name}: {pat.radiation}, {len(pat.x)} points {pat.x[0]:g}-{pat.x[-1]:g} {pat.unit}; "
               f"Rwp {s['Rwp']:.4f}, Rp {s['Rp']:.4f}, background-corrected Rwp {s['cRwp']:.4f}, "
               f"Durbin-Watson d {s['durbin_watson']:.2f}")
@@ -249,6 +258,14 @@ def write_powder(p, r, res, out, plot=False):
         yc = r.yc[start:start + len(pat.x)]
         start += len(pat.x)
         base = f"{out}_{pat.name}" if len(r.patterns) > 1 else str(out)
+        if hasattr(pat, "table"):
+            written.append(f"{base}.hkl.txt")
+            np.savetxt(written[-1], pat.table(yc), fmt="%d " * pat.data.H.shape[1] + "%.6g %.6g %.6g",
+                       header="indices, observed and calculated intensity, sigma")
+            if plot:
+                written.append(f"{base}.png")
+                plot_crystal(written[-1], pat.data.H, pat.y, pat.sigma, yc)
+            continue
         written.append(f"{base}.profile.txt")
         np.savetxt(written[-1], np.column_stack([pat.x, pat.y, yc, pat.background_curve(),
                                                  pat.sigma]),
@@ -428,8 +445,6 @@ def refine(args):
         if not p.phases:
             raise ValueError("this project has no phase: `lines` fits it, and `cell` finds one")
         return refine_powder(args, p)
-    if args.plot:
-        raise ValueError("--plot is for powder patterns")
     if args.anisotropic:
         p = Project(with_tensors(p.doc, p.structure.cell, args.anisotropic), p.folder)
     st = p.structure
@@ -484,11 +499,14 @@ def refine(args):
     answers.note(sets=res.sets, by_order={str(m): v for m, v in res.by_order.items()},
                  outliers_left_out=len(r.outlying))
     extra = []
+    if args.plot:
+        extra.append(f"{output_name(args)}.png")
+        plot_crystal(extra[0], r.data.H, r.data.I, r.data.sigma, res.Ic)
     if rounds:
         from .hirshfeld import save
-        extra = [f"{output_name(args)}_densities.npz"]
-        save(extra[0], p.structure)
-        path = Path(extra[0]).resolve()
+        extra.append(f"{output_name(args)}_densities.npz")
+        save(extra[-1], p.structure)
+        path = Path(extra[-1]).resolve()
         p.doc["hirshfeld"] = {**(p.doc["hirshfeld"] if isinstance(p.doc["hirshfeld"], dict) else {}),
                               "file": path.name if path.parent == Path(p.folder).resolve() else str(path)}
     print("wrote " + ", ".join(write_crystal(p, r, res, output_name(args), data) + extra))
@@ -1655,7 +1673,15 @@ def _fitted(args, doc, folder, solution, analysis, parent, phase, fits, notes, n
         doc = {**doc, "phases": [{**b, "restraints": [*(b.get("restraints") or []), held]}
                                  if b.get("name") == phase else b for b in doc["phases"]]} \
             if phase else {**doc, "restraints": [*(doc.get("restraints") or []), held]}
+    crystals = []
     if phase:
+        crystals = [b for b in doc.get("patterns") or [] if b.get("crystal") == phase
+                    and b.get("radiation") == "neutron"]
+        if crystals and not args.single_domain:
+            laws = _domains(analysis, kept, solution, PowderProject(
+                {"phases": doc["phases"]}, folder).phases, phase)
+            doc = {**doc, "patterns": [_with_domains(b, laws) if b in crystals else b
+                                       for b in doc["patterns"]]}
         p = PowderProject(doc, folder)
         search, held = of_powder(p, phase, args.seed), False
         st = next(ph.structure for ph in p.phases if ph.name == phase)
@@ -1666,22 +1692,15 @@ def _fitted(args, doc, folder, solution, analysis, parent, phase, fits, notes, n
         p = Project(doc, folder)
         st = p.structure
         if not args.single_domain:
-            kept = [op.R3 for op in (kept + analysis.flip if kept is not None
-                                     else analysis.operations)]
-            laws = domain_laws(kept, st.group, solution.supercell)
-            if (doc.get("refine") or {}).get("twin"):
-                raise ValueError("--solve: a twin needs --single-domain and is then taken as a "
-                                 "single crystal")
+            laws = _domains(analysis, kept, solution, st)
             if laws:
-                doc = {**doc, "refine": {**(doc.get("refine") or {}), "twin": {
-                    "laws": [m.tolist() for m in laws],
-                    "fractions": [round(1 / (len(laws) + 1), 6)] * len(laws)}}}
+                doc = _with_domains(doc, laws)
                 p = Project(doc, folder)
                 st = p.structure
         data, _ = p.reflections()
         search, held = of_crystal(p, data, laws, args.seed)
     # what makes another domain of a powder or of a crystal that has them all; else only -1 does
-    turns = [np.eye(3), -np.eye(3)] if args.single_domain and not phase else None
+    turns = [np.eye(3), -np.eye(3)] if args.single_domain and (crystals or not phase) else None
 
     def arrangement():
         return Arrangement(st, parent.group.operations, solution.supercell, turns)
@@ -1699,6 +1718,24 @@ def _fitted(args, doc, folder, solution, analysis, parent, phase, fits, notes, n
             search.r.set(one.values)
         fits[-1][-1].append((label, one, arrangement()))
     return out
+
+
+def _domains(analysis, kept, solution, structure, phase=None):
+    """The laws of the domains that a crystal gets when it orders."""
+    if phase:
+        structure = next(ph.structure for ph in structure if ph.name == phase)
+    kept = [op.R3 for op in (kept + analysis.flip if kept is not None else analysis.operations)]
+    return domain_laws(kept, structure.group, solution.supercell)
+
+
+def _with_domains(block, laws):
+    """The project of a crystal, or its block beside a powder, with equal amounts of them."""
+    own = block.get("refine") or {}
+    if own.get("twin"):
+        raise ValueError("--solve: a twin needs --single-domain and is then taken as a single crystal")
+    return block if not laws else {**block, "refine": {**own, "twin": {
+        "laws": [m.tolist() for m in laws],
+        "fractions": [round(1 / (len(laws) + 1), 6)] * len(laws)}}}
 
 
 def _moments_kept(p, search, st, phase, held):
@@ -1839,7 +1876,7 @@ def _extracted(doc, folder, args):
     p = PowderProject(doc, folder)
     ref = p.refinement()
     chosen = [i for i, pat in enumerate(ref.patterns) if args.pattern in (None, pat.name)
-              and args.phase in pat.phases]
+              and args.phase in pat.phases and not pat.signed]
     if not chosen:
         raise ValueError(f"no pattern '{args.pattern}' with this phase")
     # shifts far below their esds change no intensity that matters here
@@ -2199,7 +2236,7 @@ def _extra_lines(args):
     if not isinstance(p, PowderProject):
         raise ValueError("find-k needs a powder project or a list of lines")
     r = p.refinement()
-    pat = pick(r.patterns, args.pattern, "pattern")
+    pat = pick(powders(r.patterns), args.pattern, "pattern")
     if pat.signed:
         raise ValueError("a pair distribution function has no reflections")
     i = place_of(r.patterns, pat)
@@ -2693,7 +2730,7 @@ def export(args):
     if args.to in ("xye", "fxye"):
         if not isinstance(p, PowderProject):
             raise ValueError(f"{args.to}: for powder patterns")
-        patterns = p.patterns()
+        patterns = powders(p.patterns())
         for pat in patterns:
             name = f"{stem}_{pat.name}" if len(patterns) > 1 else str(stem)
             to.write_pattern(pat, f"{name}.{args.to}", title, args.to == "fxye")
@@ -3022,7 +3059,8 @@ def parser():
     c.add_argument("project")
     c.add_argument("--cycles", type=int, help="the most cycles")
     c.add_argument("-o", "--output", help="output name without extension")
-    c.add_argument("--plot", action="store_true", help="powder: also draw the fit (.png)")
+    c.add_argument("--plot", action="store_true", help="also draw the fit (.png); of a crystal observed against "
+                                                        "calculated intensities")
     c.add_argument("--anisotropic", nargs="+", metavar="ATOM", help="crystals: give these atoms "
                    "six U first; '*' is every atom but hydrogen")
     c.set_defaults(run=refine)

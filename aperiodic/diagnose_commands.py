@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 
 from . import answers
+from .beside import CrystalPattern
 from .diagnose import (EXPECTED, attempt, impacts, normal, reached, shells, stretches, systematic,
                        wilson)
 from .joint import JointRefinement
@@ -51,6 +52,10 @@ def _show_powder(r, yc):
     parts = []
     for i, pat, rows, delta in _powder_parts(r, yc):
         name = pat.name or "pattern"
+        if isinstance(pat, CrystalPattern):
+            delta = np.sqrt(pat.refinement._weights(yc[rows])) * (pat.y - yc[rows])
+            parts.append(_show_crystal(name, pat.project.structure, pat.data, yc[rows], delta))
+            continue
         plot = normal(delta)
         print(f"{name}: {len(delta)} points, S {np.sqrt(np.mean(delta**2)):.3f}")
         _show_normal(plot)

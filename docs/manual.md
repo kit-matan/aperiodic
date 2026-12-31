@@ -922,6 +922,40 @@ GSAS-II puts the rising edge of the Lorentzian part of a time-of-flight peak beh
 parameters that were calibrated with it are right only with the same shape: `gsas_shape: true`, which its import sets. For a
 calibration of your own leave it out.
 
+### A crystal beside the powder
+
+Reflections of a single crystal can be refined together with powder patterns of the same phase. For a magnetic structure the two complete each other: the powder has nuclear and magnetic peaks on one scale and
+says how large the moments are; the crystal has apart what overlaps in a powder and says where they point, even if only satellites were measured. The crystal is a block among the `patterns`:
+
+```yaml
+patterns:
+  - {name: powder, file: powder.xye, radiation: neutron, wavelength: 2.4, background: 6}
+  - name: crystal
+    crystal: Fe                      # the phase
+    radiation: neutron
+    wavelength: 1.2
+    data: {file: satellites.hkl, format: hklm}
+    refine: {scale: 1.0, twin: {laws: [[[1, 0, 0], [0, -1, 0], [0, 0, 1]]], fractions: [0.5]}}
+refine:
+  free:
+    - ["powder/b*", "*:scale"]
+    - ["Fe:*.m*", "crystal/Fe:twin2"]
+```
+
+| key | meaning |
+|---|---|
+| `crystal` | name of its phase, which gives it the cell, the symmetry, the atoms and the moments |
+| `data` | as in [the project of a crystal](#data-of-a-single-crystal), one set for each block; several blocks are several crystals |
+| `refine` | what belongs to these data alone: `scale`, `extinction`, `twin`, `weights` and the like. `free` and `fix` belong to the whole project |
+| `radiation`, `wavelength`, `name`, `weight` | as for a pattern; `weight` multiplies all its weights |
+
+The parameters of the crystal are named `crystal/Fe:scale`, `crystal/Fe:extinction`, `crystal/Fe:twin2`. chi^2 is the sum over both sets of data, each point and each reflection with its own weight, so sigmas
+that are too small in one of them give it too much say: compare the S of each, and correct the `weights` of the crystal or its `weight` first. The indices of the reflections do not depend on
+the cell and q, which the powder alone determines. `refine` prints R1 and wR2 of the crystal, also by the order of the satellites, and writes its intensities to `NAME_crystal.hkl.txt`.
+
+`magnetic --solve` takes such a project too: every arrangement is refined against both, the crystal with equal amounts of the domains that its order gives it (`--single-domain` if it
+has one only). Often one arrangement is left of those that a powder alone allows.
+
 ### Drawings for publications
 
 `refine --plot` draws a quick picture. `aperiodic plot` draws the refined project again, without refining it, as a journal wants it, or writes the same drawing for
@@ -3405,7 +3439,7 @@ Least squares; writes \_refined.yaml and .cif.
 | `project` | the project file |
 | `--cycles CYCLES` | the most cycles |
 | `-o`, `--output OUTPUT` | output name without extension |
-| `--plot` | powder: also draw the fit (.png) |
+| `--plot` | also draw the fit (.png); of a crystal observed against calculated intensities |
 | `--anisotropic ATOM [ATOM ...]` | crystals: give these atoms six U first; '\*' is every atom but hydrogen |
 
 ### series

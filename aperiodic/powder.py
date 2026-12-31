@@ -33,6 +33,7 @@ from .data import generate
 from .dynamical import mass_ratio
 from .kernels import normal_equations, times
 from .neutrons import atomic_weight
+from .beside import CrystalPattern
 from .pairs import InPairs, Neighbours, PairPattern
 from .pattern import InPattern, TofPattern, blackman, extinction, mended, monomials, quartic
 from .profile import (peak_ranges, profile_matrices, pseudo_voigt_parameters, tof_matrices,
@@ -359,7 +360,7 @@ class PowderRefinement(LeastSquares):
     def _shares_cell(self, phase):
         """Whether any pattern shows the phase with the common cell."""
         return any(ph is phase and pat.phases[ph.name].cell is None
-                   for pat in self.patterns for ph in self.phases_in(pat))
+                   for pat in self.patterns if not isinstance(pat, CrystalPattern) for ph in self.phases_in(pat))
 
     @staticmethod
     def _illuminate(pattern, phase):
@@ -375,6 +376,14 @@ class PowderRefinement(LeastSquares):
         for i, pat in enumerate(self.patterns):
             if isinstance(pat, PairPattern):
                 self._find_pairs(i, pat)
+                continue
+            if isinstance(pat, CrystalPattern):
+                for ph in self.placed(pat):
+                    self._illuminate(pat, ph)
+                    pat.start()
+                    none = np.zeros((0, 3 + ph.structure.group.d), int)
+                    self.peaks[i, ph.name] = _Peaks(none, np.zeros(0))
+                    self.parts[i, ph.name] = np.zeros((len(pat.x), 0)), np.zeros(0)
                 continue
             smax = pat.smax()
             for ph in self.placed(pat):
@@ -1020,6 +1029,16 @@ class PowderRefinement(LeastSquares):
                     for name, column in columns.items():
                         J[:, names.index(name)] += column
                     continue
+                if isinstance(pat, CrystalPattern):
+                    self._illuminate(pat, ph)
+                    I, shared, own = pat.intensities(derivatives)
+                    y = y + I
+                    self.parts[i, ph.name] = np.zeros((len(pat.x), 0)), np.zeros(0)
+                    for front, columns in (f"{ph.name}:", shared), (self._prefix(i), own):
+                        for name, column in columns.items():
+                            if front + name in active:
+                                J[:, names.index(front + name)] += column
+                    continue
                 A, columns = self._phase_pattern(i, ph, derivatives, active)
                 if ph.lebail:
                     I = peaks.intensity
@@ -1197,6 +1216,8 @@ class PowderRefinement(LeastSquares):
             columns, unknown = [], []
             y = pat.y - pat.beside()
             pairs = isinstance(pat, PairPattern)
+            if isinstance(pat, CrystalPattern):
+                continue
             if pat.auto_background:
                 pat.start_background()
             y = y - pat.basis @ pat.background
@@ -1227,10 +1248,15 @@ class PowderRefinement(LeastSquares):
 
     # Refinement -----------------------------------------------------------------------
     def _weights(self, yc):
-        return 1 / self.sigma**2
+        w, i0 = 1 / self.sigma**2, 0
+        for pat in self.patterns:
+            if isinstance(pat, CrystalPattern):
+                w[i0:i0 + len(pat.x)] = pat.weights(yc[i0:i0 + len(pat.x)])
+            i0 += len(pat.x)
+        return w
 
     def statistics(self, yc, n_parameters=0):
-        w = 1 / self.sigma**2
+        w = self._weights(yc)
         chi2 = float((w * (self.y - yc) ** 2).sum())
         total = float((w * self.y**2).sum())
         dof = max(len(self.y) - n_parameters, 1)
@@ -1376,6 +1402,9 @@ class PowderRefinement(LeastSquares):
         for i, pat in enumerate(self.patterns):
             c = yc[i0:i0 + len(pat.x)]
             i0 += len(pat.x)
+            if isinstance(pat, CrystalPattern):
+                out[pat.name or "pattern"] = pat.statistics(c)
+                continue
             b, w = pat.background_curve(), 1 / pat.sigma**2
             res = np.sqrt(w) * (pat.y - c)
             phases = {}
@@ -1427,7 +1456,7 @@ class PowderRefinement(LeastSquares):
         partitioned, and the uncertainty of the latter (see `_uncertainty`), unless `esd` is
         false. Of a phase of stacked layers come the maxima along its rods."""
         pat, peaks = self.patterns[i], self.peaks[i, phase.name]
-        if isinstance(pat, PairPattern):
+        if isinstance(pat, (PairPattern, CrystalPattern)):
             return {"H": peaks.H, **{k: np.zeros(0) for k in ("m", "d", "position", "Io", "Ic",
                                                               *(["sigma"] if esd else []))}}
         if yc is None:
