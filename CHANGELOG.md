@@ -2,6 +2,12 @@
 
 What a user notices. The numbers before 1.0 may still bring changes of the project file; they are named here.
 
+## 0.86.0
+
+- `find-k --profile` finds the propagation vector from the whole powder pattern: free heights of all satellites at every trial vector, on lines of symmetry and in the whole zone, or `--along` a line.
+  It gives k with its standard uncertainty, says when chance does as well, and tells whether the data exclude the nearest simple fraction (with patterns drawn with that fraction). A table and a drawing are written.
+- `find-k` no longer leaves out some of the trial vectors of hexagonal and trigonal cells.
+
 ## 0.85.0
 
 - `integrate`: satellites of a smaller part of the crystal are no longer taken for a second vector when the crystal has three parts; an angle near 90 degrees stays free where the lattice needs it, and

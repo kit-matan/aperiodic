@@ -33,7 +33,7 @@ The [manual](manual.md) tells how, and [this page](checks.md) how each part was 
   restraints on bonds, angles, torsions, planes, chiral volumes and contents, also from a table of Mogul;
   molecules that spin, as density on a sphere.
 - **Without a structure**: intensities from detector images (Bruker, CBF, SMV, CrysAlis, HDF5) of crystals and twins, with cell and modulation vectors found on the
-  way; the same from peak lists, propagation vectors from powder lines, scaling and absorption
+  way; the same from peak lists, propagation vectors from powder lines or the whole pattern, scaling and absorption
   of measured intensities, `solve` for crystals, twins, powders and modulated structures, light elements told apart and hydrogens placed;
   molecules of known shape placed in the cell of a powder, and hydrogens from the geometry alone.
 - **Magnetism**: representation analysis for one or several propagation vectors, a project for each possible group, and a ranking of them by the data;

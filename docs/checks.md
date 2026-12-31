@@ -96,6 +96,8 @@ make of the cookbook's examples stands in the [manual](manual.md) beside each of
 | One structure with several sets of data, and reflections with a wavelength each | finite differences; the sets one by one; recovery of simulated structures; Jana2020 (X-ray and neutron blocks, below) |
 | Equations between parameters | links and symmetry constraints that say the same; finite differences |
 | Cell, origin, q and subgroup transformations, 447 of them | the intensities of every reflection stay what they were |
+| `find-k --profile`: the propagation vector from the whole pattern | drawn vectors in three cells; its uncertainty against 200 drawn patterns (scatter 0.99 of it, chi^2 of the true vector higher by 0.99 on average; it should be 1); the law of chance against 200 000 drawn sets of heights; four patterns without satellites, where nothing stands out |
+| the same on measured patterns | Mn3RhGe at 200 K: (0 0 0.0605(2)), 0.061 from single peaks of another bank; BiCu0.1Mn6.9O12 at 300 K, without its satellites: (0 0 0.0960(2)), 0.0968(2) from the refined modulation and 0.0974(5) in the paper |
 | Cell and modulation vectors of peak lists; propagation vectors of powders | simulated peaks with noise and strangers; Jana2020's indexing example; MnWO4 and DyMn6Ge6 |
 | Probability maps and potentials | numerical Fourier transforms; Monte Carlo displacements |
 | Local symmetry of molecules, icosahedral groups too | the group acting on the refined molecule; finite differences |

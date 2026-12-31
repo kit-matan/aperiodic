@@ -2329,6 +2329,29 @@ cell for the k that has a satellite at every line. The merit compares the misfit
 few lines are often explained by several vectors; the list shows them all. The profile of the phase tells lines that overlap apart. If k = 0 explains
 some of them, the program says how many: lines on the cell itself come from a lower symmetry, from magnetic order with k = 0, or from a misfit of the model. Refine a Le Bail fit with each, or let `aperiodic magnetic` decide.
 
+#### From the whole pattern
+
+```bash
+aperiodic find-k nuclear_refined.yaml --profile                      # lines of symmetry, and the whole zone if it is small enough
+aperiodic find-k nuclear_refined.yaml --profile --along 0 1 0        # only (0 k 0), k from 0 to 1/2
+```
+
+uses every point of the pattern and not only the lines that stand out by themselves, so that weak and overlapping satellites count too. It needs a refined
+project of the crystal without satellites. For each trial vector all satellites get free heights that cannot be negative; the background and the heights of the main lines are
+free as well, so that what the nuclear model lacks under its own lines counts for no vector. All patterns with the phase are used together (`--pattern` picks one), down to
+`--dmin`; `--range` limits the positions.
+
+- `stands out` is what a vector takes off chi^2 over what as many free heights take off noise, in standard deviations. If so many vectors would find a fit like the best one in
+  noise, the program says that none stands out. This knows the noise only: lines of an impurity can make a vector stand out. Give the impurity as a phase, or leave its lines out with `exclude`.
+- The number in brackets is the standard uncertainty of k from the whole profile, with the heights free. Cell, zero and calibration are held at the values of the project, so
+  refine them first; k then has their errors too.
+- Near a simple fraction (denominators up to 6) chi^2 is compared with that of the fraction itself. Where the two are close, `--draws` patterns are drawn with the fraction and fitted in
+  the same way: the share of them that prefer another vector as much says whether the data exclude it.
+- `PROJECT_k.txt` has chi^2 along the line through the best vector, `PROJECT_k.png` draws it, with the pattern that is left and the satellites in it.
+
+A vector on a line or a plane of symmetry has fewer satellites than one beside it, which fits a little better and stands out less: the list shows both, and the simpler one is the one to begin with. A vector so near to 0 that its satellites
+lie within the main lines comes last: a profile that is not quite right makes one. The whole zone takes about a minute; if it would take longer, it is tried with the lines of large d only, or not at all, and the program says so. `--whole` asks for all of it.
+
 ### Scaling and absorption of measured intensities
 
 Intensities as they come from the integration, unmerged and with the direction of the beams, are scaled frame by frame and corrected for absorption
@@ -3879,8 +3902,16 @@ Search the propagation vector that explains extra lines of a powder pattern.
 | `--phase PHASE` | which phase of the project |
 | `--range FROM TO` | use the lines in this range only |
 | `--least LEAST` | standard deviations a line has to stand out by (5) |
-| `--step STEP` | mesh of the search (0.02) |
+| `--step STEP` | mesh of the search in single lines (0.02) |
 | `--best BEST` | how many to list (10) |
+| `--profile` | use the whole pattern instead of single lines: free heights at every trial vector |
+| `--along K1 K2 K3` | with --profile: only vectors along this line, such as 0 1 0 |
+| `--start K1 K2 K3` | where that line begins (0 0 0) |
+| `--end END` | so many times --along is its length (0.5) |
+| `--whole` | with --profile: try the whole zone also if that takes long |
+| `--dmin DMIN` | with --profile: lines down to this d in A (1.4) |
+| `--draws N` | with --profile: patterns to draw for the comparison with simple fractions (100); 0 for none |
+| `-o`, `--output OUTPUT` | with --profile: name of the table and the drawing (PROJECT\_k) |
 
 ### integrate
 

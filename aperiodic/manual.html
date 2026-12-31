@@ -3537,6 +3537,25 @@ aperiodic find-k spacings.txt --cell 5.0 5.0 13.7 90 90 120 --centring R
 cell for the k that has a satellite at every line. The merit compares the misfit with that of chance: near 1 it says nothing. A
 few lines are often explained by several vectors; the list shows them all. The profile of the phase tells lines that overlap apart. If k = 0 explains
 some of them, the program says how many: lines on the cell itself come from a lower symmetry, from magnetic order with k = 0, or from a misfit of the model. Refine a Le Bail fit with each, or let <code>aperiodic magnetic</code> decide.</p>
+<h4 id="from-the-whole-pattern">From the whole pattern</h4>
+<pre><code class="language-bash">aperiodic find-k nuclear_refined.yaml --profile                      # lines of symmetry, and the whole zone if it is small enough
+aperiodic find-k nuclear_refined.yaml --profile --along 0 1 0        # only (0 k 0), k from 0 to 1/2
+</code></pre>
+<p>uses every point of the pattern and not only the lines that stand out by themselves, so that weak and overlapping satellites count too. It needs a refined
+project of the crystal without satellites. For each trial vector all satellites get free heights that cannot be negative; the background and the heights of the main lines are
+free as well, so that what the nuclear model lacks under its own lines counts for no vector. All patterns with the phase are used together (<code>--pattern</code> picks one), down to
+<code>--dmin</code>; <code>--range</code> limits the positions.</p>
+<ul>
+<li><code>stands out</code> is what a vector takes off chi^2 over what as many free heights take off noise, in standard deviations. If so many vectors would find a fit like the best one in
+  noise, the program says that none stands out. This knows the noise only: lines of an impurity can make a vector stand out. Give the impurity as a phase, or leave its lines out with <code>exclude</code>.</li>
+<li>The number in brackets is the standard uncertainty of k from the whole profile, with the heights free. Cell, zero and calibration are held at the values of the project, so
+  refine them first; k then has their errors too.</li>
+<li>Near a simple fraction (denominators up to 6) chi^2 is compared with that of the fraction itself. Where the two are close, <code>--draws</code> patterns are drawn with the fraction and fitted in
+  the same way: the share of them that prefer another vector as much says whether the data exclude it.</li>
+<li><code>PROJECT_k.txt</code> has chi^2 along the line through the best vector, <code>PROJECT_k.png</code> draws it, with the pattern that is left and the satellites in it.</li>
+</ul>
+<p>A vector on a line or a plane of symmetry has fewer satellites than one beside it, which fits a little better and stands out less: the list shows both, and the simpler one is the one to begin with. A vector so near to 0 that its satellites
+lie within the main lines comes last: a profile that is not quite right makes one. The whole zone takes about a minute; if it would take longer, it is tried with the lines of large d only, or not at all, and the program says so. <code>--whole</code> asks for all of it.</p>
 <h3 id="scaling-and-absorption-of-measured-intensities">Scaling and absorption of measured intensities</h3>
 <p>Intensities as they come from the integration, unmerged and with the direction of the beams, are scaled frame by frame and corrected for absorption
 by <code>aperiodic scale job.yaml</code>:</p>
@@ -6059,11 +6078,43 @@ the company that runs its model: keep data out of the folder that must not leave
 </tr>
 <tr>
 <td><code>--step STEP</code></td>
-<td>mesh of the search (0.02)</td>
+<td>mesh of the search in single lines (0.02)</td>
 </tr>
 <tr>
 <td><code>--best BEST</code></td>
 <td>how many to list (10)</td>
+</tr>
+<tr>
+<td><code>--profile</code></td>
+<td>use the whole pattern instead of single lines: free heights at every trial vector</td>
+</tr>
+<tr>
+<td><code>--along K1 K2 K3</code></td>
+<td>with --profile: only vectors along this line, such as 0 1 0</td>
+</tr>
+<tr>
+<td><code>--start K1 K2 K3</code></td>
+<td>where that line begins (0 0 0)</td>
+</tr>
+<tr>
+<td><code>--end END</code></td>
+<td>so many times --along is its length (0.5)</td>
+</tr>
+<tr>
+<td><code>--whole</code></td>
+<td>with --profile: try the whole zone also if that takes long</td>
+</tr>
+<tr>
+<td><code>--dmin DMIN</code></td>
+<td>with --profile: lines down to this d in A (1.4)</td>
+</tr>
+<tr>
+<td><code>--draws N</code></td>
+<td>with --profile: patterns to draw for the comparison with simple fractions (100); 0 for none</td>
+</tr>
+<tr>
+<td><code>-o</code>, <code>--output OUTPUT</code></td>
+<td>with --profile: name of the table and the drawing (PROJECT_k)</td>
 </tr>
 </tbody>
 </table>

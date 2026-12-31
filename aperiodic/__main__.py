@@ -2284,6 +2284,9 @@ def _extra_lines(args):
 def find_k(args):
     """The propagation vectors that put a satellite on every extra line of a powder."""
     from . import peaks
+    if args.profile:
+        from .satellite_commands import profile
+        return profile(args)
     d, cell, letter = _extra_lines(args)
     if d is None:
         return 0
@@ -3482,8 +3485,11 @@ def parser():
                    help="use the lines in this range only")
     c.add_argument("--least", type=float, default=5, help="standard deviations a line has to "
                    "stand out by (5)")
-    c.add_argument("--step", type=float, default=.02, help="mesh of the search (0.02)")
+    c.add_argument("--step", type=float, default=.02, help="mesh of the search in single lines "
+                   "(0.02)")
     c.add_argument("--best", type=int, default=10, help="how many to list (10)")
+    from .satellite_commands import add_options
+    add_options(c)
     c.set_defaults(run=find_k)
     c = sub.add_parser("integrate", help="cell, modulation vectors, orientation and intensities from "
                        "detector images; writes a project for scale")

@@ -25,6 +25,7 @@
 | `magcalc.py` | projects for pyMagCalc: crystal symmetry, bonds, spins |
 | `fullprof.py` | .pcr files of crystal and magnetic structures |
 | `peaks.py` | cell and modulation vectors from peak lists, propagation vectors from powder lines |
+| `satellites.py`, `satellite_commands.py` | the propagation vector from the whole powder pattern: `find-k --profile` |
 | `images.py`, `integrate.py` | detector images; spots, orientation and intensities |
 | `area.py`, `cake.py`, `strain.py` | powders on area detectors: where the detector is; masks, corrections, integration; strain |
 | `texture.py` | spherical harmonics for the orientation of the crystallites |

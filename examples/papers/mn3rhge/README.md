@@ -26,6 +26,10 @@ The best is k = (0, 0.061, 0), with a merit of 18 against 10 for the next. In a 
 
 `aperiodic find-k nuclear_200K_refined.yaml` looks for such peaks by itself. Here it also takes up remains of the impurity, so that several vectors fit about as well, and says so.
 
+    aperiodic find-k nuclear_200K_refined.yaml --profile
+
+uses the whole pattern and has (0, 0, 0.0605(2)) at the top, from this bank alone. The next, along [011] and [111], need more satellites for about the same fit; and a vector next to 0 only mends the shape of the main lines.
+
 ## 3. The structures that symmetry allows
 
     aperiodic magnetic nuclear_200K_refined.yaml -k 0 0 0.06 --atoms Mn=Mn2+ --solve 8 --output models
