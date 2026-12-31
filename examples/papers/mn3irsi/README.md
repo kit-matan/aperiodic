@@ -62,4 +62,18 @@ with three numbers, found from seven of the eight starts. The paper chose it as 
 | a (A) | 6.49081(7) | 6.49747(12) |
 | Rwp (%) | 7.11 | 6.85 |
 
+## 5. From the difference alone
+
+    aperiodic refine difference_5K.yaml --plot
+
+`difference: {file: 300K_58.gss}` takes the pattern without order off the one with it, and only the moments are left to refine. The scale stays as the refinement above gave it. The program finds
+from the nuclear lines that the spacings changed by -0.215 % (the two refined cells say -0.211 %), and moves the pattern at 300 K accordingly.
+
+| | Difference | Full pattern | Paper |
+|---|---|---|---|
+| Moment along a, b, c | 1.41(2), 1.97(8), -1.70(7) | 1.41(5), 1.94(17), -1.66(15) | 1.51(2), 1.8(3), -1.8(2) |
+
+The misfit is 12.9 esds without moments and 1.75 with them. It is not 1: the two temperatures are far apart, and atoms that vibrate less at 5 K make the nuclear lines a little stronger too. The esds
+are smaller than those of the full pattern because scale, cell and atoms are held, not because the difference knows more.
+
 Neutrons without polarization cannot tell this structure from the one with all moments turned round.

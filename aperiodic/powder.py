@@ -270,6 +270,8 @@ class PowderRefinement(LeastSquares):
                     harmonics.settle(ph.structure, ph.name)
                 if ph.stacked:
                     self._only_for_layers(pat, ph)
+                if getattr(pat, "difference", None) is not None:
+                    self._only_moments(pat, ph, links, equations)
         self.own = {}                # parameters that only the equations know
         self.restrain = {ph.name: Restraints(ph.structure) for ph in self.phases
                          if ph.structure.restraints and not ph.lebail}
@@ -299,6 +301,26 @@ class PowderRefinement(LeastSquares):
             self.relate(equations, parameters)
         self._apply_links()
         self.constraints()           # so that a misspelt name fails now
+
+    @staticmethod
+    def _only_moments(pattern, phase, links, equations):
+        """What the difference of two patterns can say of a phase."""
+        where, own = f"difference {pattern.name}: {phase.name}", pattern.phases[phase.name]
+        if phase.stacked:
+            raise ValueError(f"{where}: not for stacked layers")
+        if getattr(own, "extinction", None):
+            raise ValueError(f"{where}: its extinction depends on the nuclear intensity too; "
+                             "refine the pattern itself")
+        if phase.lebail or own.scale is not None:
+            return
+        if not phase.structure.magnetic:
+            own.scale = 1.0                      # nothing is left of it
+            return
+        name = f"{phase.name}:scale"
+        if not any(name in str(vars(ln)) for ln in links) and name not in str(equations or ""):
+            raise ValueError(f"{where}: give its scale, from the refinement of a pattern with the "
+                             "nuclear lines; the size of the moments hangs on it, and a difference "
+                             "has no nuclear lines to find it")
 
     @staticmethod
     def _only_for_layers(pattern, phase):
@@ -525,7 +547,11 @@ class PowderRefinement(LeastSquares):
         if phase.stacked and derivatives:
             phase.structure.wanted = {n for n, on in zip(phase.structure.names,
                                                          self._active_of(phase)) if on}
-        return phase.structure.intensity(H, derivatives)
+        value, grad = phase.structure.intensity(H, derivatives)
+        if getattr(pattern, "difference", None) is not None:     # the nuclei are gone from it
+            bare, slope = phase.structure.intensity(H, derivatives, moments=False)
+            value, grad = value - bare, grad - slope if derivatives else None
+        return value, grad
 
     def _active_of(self, phase):
         """Of each parameter of the phase's structure, whether it may change."""
@@ -1258,10 +1284,15 @@ class PowderRefinement(LeastSquares):
     def statistics(self, yc, n_parameters=0):
         w = self._weights(yc)
         chi2 = float((w * (self.y - yc) ** 2).sum())
-        total = float((w * self.y**2).sum())
+        seen, i0 = self.y.copy(), 0
+        for pat in self.patterns:                # the background of a difference is no signal
+            if getattr(pat, "difference", None) is not None:
+                seen[i0:i0 + len(pat.x)] -= pat.background_curve()
+            i0 += len(pat.x)
+        total = float((w * seen**2).sum())
         dof = max(len(self.y) - n_parameters, 1)
         return {"Rwp": np.sqrt(chi2 / total), "Rexp": np.sqrt(dof / total),
-                "Rp": float(abs(self.y - yc).sum() / abs(self.y).sum()),
+                "Rp": float(abs(self.y - yc).sum() / abs(seen).sum()),
                 "goof": np.sqrt(chi2 / dof), "chi2": chi2}
 
     def _extract(self, cycles):
@@ -1425,18 +1456,24 @@ class PowderRefinement(LeastSquares):
                     strain = spread * table["d"] ** 2 / 2
                     phases[ph.name]["strain"] = [(float(strain[k]), table["H"][k].tolist())
                                                  for k in (strain.argmin(), strain.argmax())]
-                if not ph.lebail:
+                if not ph.lebail and getattr(pat, "difference", None) is None:
                     mass[ph.name] = pat.phases[ph.name].scale * ph.mass() \
                         * ph.structure.cell.volume
             if mass and len(mass) == len(phases):
                 for name, value in mass.items():
                     phases[name]["weight_fraction"] = value / sum(mass.values())
+            taken = getattr(pat, "difference", None)
+            seen = pat.y - b if taken is not None else pat.y
             out[pat.name or "pattern"] = {
-                "Rwp": float(np.sqrt((res**2).sum() / (w * pat.y**2).sum())),
-                "Rp": float(abs(pat.y - c).sum() / abs(pat.y).sum()),
+                "Rwp": float(np.sqrt((res**2).sum() / (w * seen**2).sum())),
+                "Rp": float(abs(pat.y - c).sum() / abs(seen).sum()),
                 "cRwp": float(np.sqrt((res**2).sum() / (w * (pat.y - b) ** 2).sum())),
                 "durbin_watson": float((np.diff(res) ** 2).sum() / (res**2).sum()),
                 "phases": phases}
+            if taken is not None:
+                out[pat.name or "pattern"]["difference"] = {
+                    **vars(taken), "rms_misfit": float(np.sqrt(np.mean(res**2))),
+                    "rms_without_moments": float(np.sqrt(np.mean(w * seen**2)))}
         return out
 
     def _shares(self, i):
@@ -1475,6 +1512,8 @@ class PowderRefinement(LeastSquares):
         scale = 1.0 if phase.lebail else pat.phases[phase.name].scale
         if phase.stacked:
             inside &= crests(peaks.H, I * norm, 1.6 / phase.structure.thickness)
+        if getattr(pat, "difference", None) is not None:    # only where magnetism scatters
+            inside &= I > 1e-6 * max(I.max(initial=0), 1e-300)
         k = np.flatnonzero(inside)
         m = peaks.multiplicity[k]
         out = {"H": peaks.H[k], "m": m, "d": 1 / length[k], "position": position[k],

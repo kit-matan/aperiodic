@@ -2,6 +2,11 @@
 
 What a user notices. The numbers before 1.0 may still bring changes of the project file; they are named here.
 
+## 0.87.0
+
+- `difference` in a pattern takes off a second one, measured without magnetic order, and refines the moments alone. The second pattern is moved to the cell of the first; what the nuclear lines still
+  leave behind is measured where the difference falls below its background, and goes into the esds. R factors count the magnetic part only.
+
 ## 0.86.0
 
 - `find-k --profile` finds the propagation vector from the whole powder pattern: free heights of all satellites at every trial vector, on lines of symmetry and in the whole zone, or `--along` a line.

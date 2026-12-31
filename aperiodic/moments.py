@@ -263,6 +263,9 @@ def of_powder(project, phase, seed=0):
     st = next(ph.structure for ph in project.phases if ph.name == phase)
     names = moment_names(st, f"{phase}:")
     r = PowderRefinement(project.phases, project.patterns(), names, [])
-    others = [n for n in r.names if n.endswith(":scale") or
+    # a difference has no nuclear lines, and so nothing that tells the scale from the moments
+    held = {f"{r._prefix(i)}{ph.name}:scale" for i, pat in enumerate(r.patterns)
+            if getattr(pat, "difference", None) for ph in r.phases_in(pat)}
+    others = [n for n in r.names if n.endswith(":scale") and n not in held or
               re.fullmatch(r"(.*/)?b\d+", n)]
     return Search(r, names, others, st, seed)

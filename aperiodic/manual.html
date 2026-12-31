@@ -72,6 +72,7 @@ th, td { border-bottom: 1px solid var(--line); padding: .35rem .8rem .35rem 0; t
 <li><a href="#powder-patterns">Powder patterns</a><ul>
 <li><a href="#the-keys-of-a-powder-project">The keys of a powder project</a></li>
 <li><a href="#a-crystal-beside-the-powder">A crystal beside the powder</a></li>
+<li><a href="#the-magnetic-part-alone-a-difference">The magnetic part alone: a difference</a></li>
 <li><a href="#drawings-for-publications">Drawings for publications</a></li>
 <li><a href="#the-whole-refinement-as-one-cif">The whole refinement as one CIF</a></li>
 <li><a href="#patterns-added-up-or-subtracted">Patterns added up or subtracted</a></li>
@@ -1559,6 +1560,10 @@ P corresponds to K = (1-P)/P.</p>
 <td>a pattern measured without the sample</td>
 </tr>
 <tr>
+<td><code>difference</code></td>
+<td>a pattern without magnetic order that is taken off, so that only moments are refined, see <a href="#the-magnetic-part-alone-a-difference">below</a></td>
+</tr>
+<tr>
 <td><code>limits</code>, <code>exclude</code></td>
 <td>the range that is used, and <code>[[from, to], ..]</code> left out of it</td>
 </tr>
@@ -1698,6 +1703,64 @@ that are too small in one of them give it too much say: compare the S of each, a
 the cell and q, which the powder alone determines. <code>refine</code> prints R1 and wR2 of the crystal, also by the order of the satellites, and writes its intensities to <code>NAME_crystal.hkl.txt</code>.</p>
 <p><code>magnetic --solve</code> takes such a project too: every arrangement is refined against both, the crystal with equal amounts of the domains that its order gives it (<code>--single-domain</code> if it
 has one only). Often one arrangement is left of those that a powder alone allows.</p>
+<h3 id="the-magnetic-part-alone-a-difference">The magnetic part alone: a difference</h3>
+<p>Weak magnetic lines are easier to see, and do not depend on errors of the nuclear model, if a pattern without magnetic order is taken off the one with it. Give the second file as <code>difference</code>:</p>
+<pre><code class="language-yaml">patterns:
+  - name: d
+    file: 2K.xye
+    difference: {file: 30K.xye}          # above the ordering temperature
+    radiation: neutron
+    wavelength: 2.4
+    background: 6
+    profile: {U: 0.05, V: -0.05, W: 0.1}
+    phases:
+      Fe: {scale: 0.0123}                # from the refinement of the nuclear lines
+refine:
+  free:
+    - [&quot;b*&quot;, &quot;Fe:*.m*&quot;]
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>key of <code>difference</code></th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>file</code>, <code>format</code>, <code>bank</code></td>
+<td>the pattern that is taken off, as for the first one</td>
+</tr>
+<tr>
+<td><code>times</code></td>
+<td>how many times it is taken, 1 if left out: the ratio of the counting times or monitors. <code>fit</code> takes the number with which the nuclear lines vanish best</td>
+</tr>
+<tr>
+<td><code>moved</code></td>
+<td>the relative change of the d-spacings from the second pattern to the first. Found from the nuclear lines if left out; <code>false</code> for none, or a number</td>
+</tr>
+<tr>
+<td><code>error</code></td>
+<td>the part of the nuclear intensity that does not repeat, 0.02 for 2 %. Found from the pattern if left out</td>
+</tr>
+</tbody>
+</table>
+<p>The model has the intensity of the moments and nothing else; moments, magnetic symmetry and k are given as always. What to know:</p>
+<ul>
+<li><strong>The scale has to be given</strong>, in <code>phases</code> as above or by a link. Without nuclear lines the data hold only scale times moment squared. Refine the nuclear structure from the full pattern first,
+  and take cell, atoms, <code>profile</code> and <code>scale</code> from there. The esds of the moments do not contain that of the scale: 2 % of the scale are 1 % of the moments.</li>
+<li><strong>The cells differ.</strong> A crystal shrinks when it cools, and each nuclear line leaves a rise beside a fall. The second pattern is therefore moved by one relative change of all spacings before
+  it is taken off. If the axes change by different amounts, a part of this stays.</li>
+<li><strong>Strong lines never repeat to better than a per cent or so</strong>, far worse than their counts say. This error, and one of the positions, are found from the points where the difference is <em>below</em>
+  its background - magnetic scattering of a beam without polarisation only adds - and are added to the esds. <code>refine</code> prints both, and how far off the strong nuclear lines are with and without them.
+  Points of one line share such an error, so the esds of the parameters are still a little small.</li>
+<li><strong>Vibrations</strong> grow with temperature and take intensity from nuclear lines at small d. With patterns far apart in temperature a positive remainder stays there: use one just above the ordering
+  temperature, end the range with <code>limits</code> where no magnetic line is seen any more, or try <code>times: fit</code>.</li>
+<li><strong>The R factors</strong> count the magnetic lines alone, without the background, so they are high for weak ones. Compare the misfit in esds with and without the moments, which is printed as well.</li>
+<li>Magnetic intensity on top of nuclear lines (k = 0) counts in full. If the nuclear lines would rather have another <code>times</code>, <code>refine</code> says so; for k = 0 that can be the magnetism itself.</li>
+<li>The phase cannot have <code>extinction</code>, and layers that are stacked with faults are not possible.</li>
+</ul>
+<p><code>find-k --profile</code> takes such a project too; so does <code>magnetic --solve</code>, which then holds the scale. The full pattern holds the same information and more, and has the last word: refine it as well, and compare.</p>
 <h3 id="drawings-for-publications">Drawings for publications</h3>
 <p><code>refine --plot</code> draws a quick picture. <code>aperiodic plot</code> draws the refined project again, without refining it, as a journal wants it, or writes the same drawing for
 another plotting program:</p>

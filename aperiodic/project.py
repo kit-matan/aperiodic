@@ -11,6 +11,7 @@ import numpy as np
 import yaml
 
 from .anharmonic import LENGTHS, LETTERS, NAMES, SIZE
+from . import difference
 from .cell import Cell
 from .data import (absent_in_twin, absent_spots, equivalent_to, exactly, merge, padded, read_batches,
                    read_cif, read_free, read_shelx, read_paths, read_wavelengths, transform,
@@ -67,7 +68,7 @@ PATTERN = {"name", "file", "format", "bank", "radiation", "profile", "zero", "mu
            "background_points", "limits", "exclude", "window", "phases", "abs_width",
            "weight", "background_function", "background_inverse", "background_peaks",
            "background_debye", "background_file", "background_format", "background_scale",
-           "lines", "lines_free", "orientation"}
+           "lines", "lines_free", "orientation", "difference"}
 CONSTANT_WAVELENGTH = {"wavelength", "ratio", "polarization", "displacement", "radius", "offset",
                        "transparency", "emission", "instrument", "simpson", "plate", "mut", "slit"}
 OF_FLIGHT = {"two_theta", "gsas_shape"}
@@ -237,7 +238,9 @@ def with_paths(doc, folder, new):
 
     def there(block):
         return {**block, **{key: str((folder / block[key]).resolve())
-                            for key in ("file", "background_file") if block.get(key)}}
+                            for key in ("file", "background_file") if block.get(key)},
+                **({"difference": there(block["difference"])}
+                   if isinstance(block.get("difference"), dict) else {})}
     doc = dict(doc)
     if doc.get("information"):
         doc["information"] = [str((folder / f).resolve()) for f in _files(doc)]
@@ -913,6 +916,10 @@ class PowderProject:
             else:
                 x = points(block, path, lambda: read(path, kind, bank, tof))
                 data = x, np.ones(len(x)), np.ones(len(x))
+            taken = block.pop("difference", None)
+            if taken is not None:
+                data, block["difference"] = self._taken_off(taken, data, block, kind, tof, where,
+                                                            points is not None)
             empty = block.pop("background_file", None)
             of_empty = block.pop("background_format", kind), block.pop("background_scale", 1.0)
             if empty:
@@ -922,6 +929,22 @@ class PowderProject:
                 *data, points=block.pop("background_points", None),
                 phases={k: InPattern(**(v or {})) for k, v in phases.items()}, **block))
         return out
+
+    def _taken_off(self, taken, data, block, kind, tof, where, dry):
+        """The data less those of another pattern, and how that was done."""
+        where += ", difference"
+        _known(taken, difference.KEYS, where)
+        if not taken.get("file"):
+            raise ValueError(f"{where}: missing file, the pattern without magnetic order")
+        if dry:
+            return data, difference.Taken(taken["file"])
+        other = read(self.folder / taken["file"], taken.get("format", kind), taken.get("bank"),
+                     tof)
+        *data, how = difference.take_off(
+            data, other, **{k: taken[k] for k in ("times", "moved", "error") if k in taken},
+            tof=tof, limits=block.get("limits"), exclude=block.get("exclude") or (),
+            file=Path(taken["file"]).name)
+        return data, how
 
     def _pairs(self, block, where, points):
         """A pair distribution function."""

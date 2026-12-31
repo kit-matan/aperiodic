@@ -202,6 +202,8 @@ def show_patterns(r, statistics):
         print(f"{name}: {pat.radiation}, {len(pat.x)} points {pat.x[0]:g}-{pat.x[-1]:g} {pat.unit}; "
               f"Rwp {s['Rwp']:.4f}, Rp {s['Rp']:.4f}, background-corrected Rwp {s['cRwp']:.4f}, "
               f"Durbin-Watson d {s['durbin_watson']:.2f}")
+        if "difference" in s:
+            show_difference(pat, s["difference"])
         for phase, v in s["phases"].items():
             told = [] if "R_Bragg" not in v else [f"{v['reflections']} reflections",
                                                   f"R_Bragg {v['R_Bragg']:.4f}"]
@@ -217,6 +219,18 @@ def show_patterns(r, statistics):
                 (low, a), (high, b) = v["strain"]
                 print(f"    anisotropic strain from {low:.3g} % for {_hkl(a)} to {high:.3g} % for "
                       f"{_hkl(b)}")
+
+
+def show_difference(pat, d):
+    print("  a difference: " + "; ".join(pat.difference.told(pat.unit)))
+    print(f"  R factors are those of the magnetic part alone; the misfit is {d['rms_misfit']:.2f} "
+          f"esds on average, and {d['rms_without_moments']:.2f} without any moment")
+    if abs(d["asked"] - d["times"]) > max(.02 * d["times"], 5 * d["asked_esd"]):
+        said = (f"{pat.name or 'the difference'}: the nuclear lines vanish best with "
+                f"{d['asked']:.3f} times {d['file']}, not {d['times']:g}: were both measured for "
+                "the same time? (magnetic intensity on top of nuclear lines does the same)")
+        print("  " + said)
+        answers.warn(said)
 
 
 def refine_powder(args, p):

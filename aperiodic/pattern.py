@@ -112,6 +112,10 @@ class _Measured:
                                       for v in (self.x, self.y, self.sigma))
         if len(self.x) < 2:
             raise ValueError("no data points inside the limits")
+        if self.difference is not None:
+            if self.radiation != "neutron":
+                raise ValueError("difference: magnetic scattering needs neutrons")
+            self.upward = "difference in intensity"
         if (np.diff(self.x) <= 0).any():
             raise ValueError(f"the {self.axis_name} values must increase")
         if (self.sigma <= 0).any():
@@ -149,6 +153,15 @@ class _Measured:
         """A polynomial below the peaks: through the lowest fifth of the points in each of 20
         windows."""
         y = self.y - self.beside()
+        if self.difference is not None:          # its middle, since nothing holds it above zero
+            weight = np.ones(len(y))
+            for _ in range(20):
+                root = np.sqrt(weight)
+                self.background = np.linalg.lstsq(self.basis * root[:, None], y * root,
+                                                  rcond=1e-8)[0]
+                r = (y - self.basis @ self.background) / self.sigma
+                weight = np.where(abs(r) < 3, (1 - (r / 3) ** 2) ** 2, 1e-6) / self.sigma**2
+            return
         chunks = np.array_split(np.arange(len(y)), 20)
         low = np.concatenate([c[y[c] <= np.quantile(y[c], 0.2)] for c in chunks if len(c)])
         self.background = np.linalg.lstsq(self.basis[low], y[low], rcond=1e-8)[0]
@@ -264,6 +277,7 @@ class Pattern(_Measured):
     background_peaks: list | None = None     # see background.py
     background_debye: list | None = None
     background_measured: tuple | None = None     # ((x, y), scale)
+    difference: object = None        # a pattern was taken off this one: see difference.py
 
     PROFILE = ("U", "V", "W", "X", "Y", "SHL")
     SKEW = ("asym1", "asym2", "asym3", "asym4")     # there only if one of them is given
@@ -522,6 +536,7 @@ class TofPattern(_Measured):
     background_peaks: list | None = None     # see background.py
     background_debye: list | None = None
     background_measured: tuple | None = None     # ((x, y), scale)
+    difference: object = None        # a pattern was taken off this one: see difference.py
     gsas_shape: bool = False
     orientation: dict | None = None  # of the sample, for its texture: see Pattern
 

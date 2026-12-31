@@ -892,6 +892,7 @@ At the top: `title`, `phases`, `patterns` and `refine` with `free`, `links`, `eq
 | `background_function`, `background_points`, `background_inverse` | the kind of polynomial, fixed points `[[x, y], ..]`, a term in 1/x |
 | `background_peaks`, `background_debye` | broad peaks; scattering of short-range order |
 | `background_file`, `background_format`, `background_scale` | a pattern measured without the sample |
+| `difference` | a pattern without magnetic order that is taken off, so that only moments are refined, see [below](#the-magnetic-part-alone-a-difference) |
 | `limits`, `exclude` | the range that is used, and `[[from, to], ..]` left out of it |
 | `muR`, `plate`, `mut`, `slit` | absorption of a cylinder, a flat plate and its mu t, a variable slit |
 | `weight` | of its points beside the other patterns |
@@ -955,6 +956,50 @@ the cell and q, which the powder alone determines. `refine` prints R1 and wR2 of
 
 `magnetic --solve` takes such a project too: every arrangement is refined against both, the crystal with equal amounts of the domains that its order gives it (`--single-domain` if it
 has one only). Often one arrangement is left of those that a powder alone allows.
+
+### The magnetic part alone: a difference
+
+Weak magnetic lines are easier to see, and do not depend on errors of the nuclear model, if a pattern without magnetic order is taken off the one with it. Give the second file as `difference`:
+
+```yaml
+patterns:
+  - name: d
+    file: 2K.xye
+    difference: {file: 30K.xye}          # above the ordering temperature
+    radiation: neutron
+    wavelength: 2.4
+    background: 6
+    profile: {U: 0.05, V: -0.05, W: 0.1}
+    phases:
+      Fe: {scale: 0.0123}                # from the refinement of the nuclear lines
+refine:
+  free:
+    - ["b*", "Fe:*.m*"]
+```
+
+| key of `difference` | meaning |
+|---|---|
+| `file`, `format`, `bank` | the pattern that is taken off, as for the first one |
+| `times` | how many times it is taken, 1 if left out: the ratio of the counting times or monitors. `fit` takes the number with which the nuclear lines vanish best |
+| `moved` | the relative change of the d-spacings from the second pattern to the first. Found from the nuclear lines if left out; `false` for none, or a number |
+| `error` | the part of the nuclear intensity that does not repeat, 0.02 for 2 %. Found from the pattern if left out |
+
+The model has the intensity of the moments and nothing else; moments, magnetic symmetry and k are given as always. What to know:
+
+- **The scale has to be given**, in `phases` as above or by a link. Without nuclear lines the data hold only scale times moment squared. Refine the nuclear structure from the full pattern first,
+  and take cell, atoms, `profile` and `scale` from there. The esds of the moments do not contain that of the scale: 2 % of the scale are 1 % of the moments.
+- **The cells differ.** A crystal shrinks when it cools, and each nuclear line leaves a rise beside a fall. The second pattern is therefore moved by one relative change of all spacings before
+  it is taken off. If the axes change by different amounts, a part of this stays.
+- **Strong lines never repeat to better than a per cent or so**, far worse than their counts say. This error, and one of the positions, are found from the points where the difference is *below*
+  its background - magnetic scattering of a beam without polarisation only adds - and are added to the esds. `refine` prints both, and how far off the strong nuclear lines are with and without them.
+  Points of one line share such an error, so the esds of the parameters are still a little small.
+- **Vibrations** grow with temperature and take intensity from nuclear lines at small d. With patterns far apart in temperature a positive remainder stays there: use one just above the ordering
+  temperature, end the range with `limits` where no magnetic line is seen any more, or try `times: fit`.
+- **The R factors** count the magnetic lines alone, without the background, so they are high for weak ones. Compare the misfit in esds with and without the moments, which is printed as well.
+- Magnetic intensity on top of nuclear lines (k = 0) counts in full. If the nuclear lines would rather have another `times`, `refine` says so; for k = 0 that can be the magnetism itself.
+- The phase cannot have `extinction`, and layers that are stacked with faults are not possible.
+
+`find-k --profile` takes such a project too; so does `magnetic --solve`, which then holds the scale. The full pattern holds the same information and more, and has the last word: refine it as well, and compare.
 
 ### Drawings for publications
 
