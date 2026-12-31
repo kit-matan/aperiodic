@@ -22,7 +22,7 @@ from scipy.spatial import ConvexHull, HalfspaceIntersection
 from scipy.special import sph_harm_y
 
 from . import kernels
-from .data import Reflections, classes
+from .data import Reflections, classes, generate
 
 SCALING = {"file", "format", "columns", "harmonics", "frames", "crystal", "mu", "contents",
            "errors", "friedel", "wavelength", "reject", "parts"}
@@ -711,6 +711,80 @@ def choose(raw, group, friedel=True, shape=None, mu=None, orders=None, widths=No
     return best[1:]
 
 
+def halves(I, group, seed=0):
+    """The correlation of the means of two random halves of the equivalents (CC1/2)."""
+    count = np.bincount(group)
+    many = count[group] > 1
+    if len(np.unique(group[many])) < 3:
+        return np.nan
+    g, v = group[many], I[many]
+    mixed = np.lexsort((np.random.default_rng(seed).random(len(g)), g))
+    g, v = g[mixed], v[mixed]
+    first = np.r_[0, np.flatnonzero(np.diff(g)) + 1]
+    side = (np.arange(len(g)) - np.repeat(first, np.diff(np.r_[first, len(g)]))) % 2
+    means = [np.bincount(g[side == s], v[side == s], len(count)) /
+             np.maximum(np.bincount(g[side == s], minlength=len(count)), 1) for s in (0, 1)]
+    there = np.unique(g)
+    return float(np.corrcoef(means[0][there], means[1][there])[0, 1])
+
+
+def statistics(refl, group, st, friedel=True, shells=8):
+    """Lines of a table: how much was measured and how well equivalents agree, by shells of d with
+    the same number of reflections possible, by the order of the satellites and, of a twin, for
+    the spots of each part alone. `group` numbers the equivalents."""
+    made = refl.components
+    H = refl.H if made is None else made.H
+    spot = np.arange(len(refl)) if made is None else made.spot
+    H = np.rint(H).astype(int)
+    orders = abs(H[:, 3:]).max(axis=1) if H.shape[1] > 3 else np.zeros(len(H), int)
+    stol = st.cell.stol(st.group.scattering(H))
+    every, full = None, None
+    if not st.absent(H).all():
+        try:
+            wanted = np.unique(abs(H[:, 3:]), axis=0)
+            every = generate(st, stol.max() * (1 + 1e-6), friedel=friedel, **(
+                {"satellites": np.unique(H[:, 3:], axis=0)} if H.shape[1] > 3 and len(wanted) else {}))
+            full = st.cell.stol(st.group.scattering(every)), \
+                abs(every[:, 3:]).max(axis=1) if H.shape[1] > 3 else np.zeros(len(every), int)
+        except ValueError:                              # a very large cell: too many to list
+            every = None
+    unique = st.group.representative(H, friedel)
+    lines = ["  d (A)            measured  different  complete  I/sigma   R_int  R_meas  CC1/2"]
+
+    def row(name, some, possible=None):
+        """Of the components `some`; the spots that have one of them."""
+        rows = np.unique(spot[some])
+        if not len(rows):
+            return
+        g = np.unique(group[rows], return_inverse=True)[1]
+        n = len(np.unique(unique[some & ~st.absent(H)], axis=0))
+        R = agreement(refl.I[rows], g) if np.bincount(g).max() > 1 else (np.nan,) * 3
+        share = f"{100 * min(n / possible, 1):7.1f} %" if possible else " " * 9
+        numbers = "".join(" " * 8 if not np.isfinite(v) else f"{v:8.3f}" for v in (
+            *R[:2], halves(refl.I[rows], g)))
+        lines.append(f"  {name:15s} {len(rows):9d} {n:10d} {share} "
+                     f"{(refl.I[rows] / refl.sigma[rows]).mean():8.1f}{numbers}")
+    edges = np.quantile(full[0], np.linspace(0, 1, shells + 1)) if every is not None and \
+        len(every) >= 20 * shells else np.array([0, stol.max()])
+    if len(edges) > 2:
+        edges[0], edges[-1] = 0, edges[-1] * (1 + 1e-6)
+        for a, b in zip(edges, edges[1:]):
+            inside = (stol > a) & (stol <= b)
+            row((f"{1 / (2 * a):.3f}" if a else "inf") + f" to {1 / (2 * b):.3f}", inside,
+                ((full[0] > a) & (full[0] <= b)).sum())
+    if orders.any():
+        for m in np.unique(orders):
+            row("main" if not m else f"order {m}", orders == m,
+                (full[1] == m).sum() if every is not None else None)
+    if made is not None:
+        alone = np.bincount(spot, minlength=len(refl))[spot] == 1
+        for k in range(1, made.domain.max() + 1):
+            row(f"domain {k} alone", alone & (made.domain == k))
+        row("overlapped", ~alone)
+    row("all", np.ones(len(H), bool), len(every) if every is not None else None)
+    return lines
+
+
 def run(project):
     """(Scaled, lines for the reader, the new reflections' format) from a project's `scaling`."""
     spec = project.doc.get("scaling")
@@ -767,7 +841,20 @@ def run(project):
             lines.append("faces that do not reach the crystal: "
                          + ", ".join(str(k + 1) for k in shape.idle))
     elif spec.get("mu") or spec.get("contents"):
-        raise ValueError("scaling: 'mu' and 'contents' need a 'crystal'")
+        if spec.get("mu") is None and (st.radiation != "xray" or not wavelength):
+            raise ValueError("scaling: 'mu', the absorption coefficient in 1/mm, is needed")
+        value = spec.get("mu") or absorption_coefficient(spec["contents"], st.cell.volume,
+                                                         wavelength)
+        if raw.source is not None:
+            thick = np.degrees(np.arccos(np.clip((raw.source * raw.beam).sum(axis=1), -1, 1)))
+            low, high = (transmission(Sphere(.05), value, raw.source[[k]], raw.beam[[k]])[0]
+                         for k in (np.argmin(thick), np.argmax(thick)))
+            lines.append(f"mu {value:.4g} 1/mm, but no 'crystal': a sphere of 0.05 mm would let "
+                         f"through {low:.3f} at one end of the angles and {high:.3f} at the other, "
+                         "which equivalents cannot show and which goes into U; give the size, such "
+                         "as crystal: {sphere: 0.05}")
+        else:
+            lines.append(f"mu {value:.4g} 1/mm is not used: there is no 'crystal'")
     if order is None or width is None or parts is None and made is not None:
         order, width, parts = choose(raw, st.group, spec.get("friedel", True), shape, mu,
                                      None if order is None else [order],
@@ -793,4 +880,5 @@ def run(project):
         lines.append("  errors: sigma'^2 = {0:.3f}^2 (sigma^2 + ({1:.4f} <I>)^2)".format(*out.errors))
     if out.rejected:
         lines.append(f"  {out.rejected} reflections rejected")
+    lines += statistics(out.refl, out.group, st, spec.get("friedel", True))
     return out, raw, lines, "hklmnp"[:3 + d] + ("5" if raw.refl.components is not None else "")

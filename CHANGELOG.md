@@ -2,6 +2,17 @@
 
 What a user notices. The numbers before 1.0 may still bring changes of the project file; they are named here.
 
+## 0.85.0
+
+- `integrate`: satellites of a smaller part of the crystal are no longer taken for a second vector when the crystal has three parts; an angle near 90 degrees stays free where the lattice needs it, and
+  the parts are then turned the right way; a given `--q` goes with the right choice among the axes that a nearly orthogonal cell allows. Cell and vectors have standard uncertainties, and those of the cell go into the project.
+- `integrate` tells which rotations of the lattice the intensities obey, each with its R.
+- `scale` prints a table by resolution, by order of the satellites and by part of a twin: reflections measured and possible, I / sigma, R_int, R_meas, CC1/2.
+- `scale` with `mu` or `contents` but without `crystal` is no error any more; it says how much absorption may be left in the data.
+- `check` knows that atoms with crenels take turns: the contents of the cell count the share that is there, and two places that are never filled together are not called too near.
+- `fit-check --waves` compares a smooth wave of the occupancy with the sharp steps of a crenel.
+- `manual scale` and the like show, after the arguments, the sections on how the command is used.
+
 ## 0.84.0
 
 - Powder patterns and reflections of a crystal in one refinement: a block with `crystal: PHASE` among the `patterns`. `magnetic --solve` uses both, too.

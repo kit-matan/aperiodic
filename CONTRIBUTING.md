@@ -14,6 +14,15 @@ export OMP_NUM_THREADS=1          # many threads make small matrices slower
 pytest -n auto                    # all tests, about ten minutes; `pytest tests/test_powder.py` for one part
 ```
 
+To compile the loops by hand: `cd rust && cargo build --release`, and copy the library from `rust/target/release` to `aperiodic/_kernels.abi3.so`
+(`.pyd` on Windows). On a Mac this needs the settings that `pip` makes by itself, or Python crashes when it loads them:
+
+```bash
+export PYO3_PYTHON="$(which python)" PYO3_BUILD_EXTENSION_MODULE=1
+cargo rustc --release --lib -- -C link-arg=-undefined -C link-arg=dynamic_lookup
+cp target/release/lib_kernels.dylib ../aperiodic/_kernels.abi3.so
+```
+
 `pip install -e ".[cctbx]"` adds the cctbx, with which many tests compare; without it they are left out.
 [AGENTS.md](AGENTS.md) has the rules for people and AI agents alike. The three that matter most:
 

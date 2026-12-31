@@ -1882,6 +1882,13 @@ left. Nothing but a drawing, <code>job_check.png</code>, is written.</p>
   Heavy atoms, atoms on special positions and pseudosymmetry shift both, so they are hints. <code>--wilson</code> stops
   there, before any refinement. Only main reflections count, and in a group without a centre only those
   that no operation maps on their opposite.</li>
+<li><strong>Does an atom come and go in steps?</strong> A crenel is there or not. <code>--waves</code> refines the same model
+  with a smooth wave of the occupancy in place of every crenel, compares both with the same weights,
+  and writes the second as <code>job_check_waves.yaml</code>. An atom that is disordered along a channel often
+  fits better so. Satellites of low order see little of the difference: without displacements, those of
+  the first order are the same for a step and for its first harmonic, and a step half a period
+  wide has no second harmonic either. The command says when that is so. Crenels with Legendre
+  polynomials, in links or with several modulation vectors are left alone.</li>
 </ul>
 <p>A parameter that lowers chi^2 is not for that reason right: an occupancy often makes up for a wrong
 element, absorption or displacement, and a negative width for a shape that is wrong.</p>
@@ -3594,7 +3601,13 @@ by <code>aperiodic scale job.yaml</code>:</p>
 </tr>
 </tbody>
 </table>
-<p>R_int and R_meas are printed as measured, after the shape and at the end. The new intensities are in <code>_scaled.hkl</code>, a project with them in <code>_scaled.yaml</code>,
+<p>R_int and R_meas are printed as measured, after the shape and at the end. A table then tells, for shells of d with equal numbers of possible reflections, for each
+order of satellites and for the spots of each part of a twin alone, how many reflections were measured and how many are different, the share of the possible ones,
+the mean I / sigma, R_int, R_meas and CC1/2, the correlation between the means of two random halves of the equivalents (Karplus and Diederichs, 2012). Satellites need their own line:
+they are weak, and an R_int of all reflections is that of the strong main ones.</p>
+<p>The table does not show absorption. If the crystal turns about one axis, equivalents often go through about the same thickness, so R_int is low while the intensities are wrong by a factor that changes with the angle;
+it goes into U. Give <code>crystal</code>, even if only the radius of a sphere. With <code>mu</code> or <code>contents</code> but no <code>crystal</code>, nothing is corrected and the program says how much a sphere of 0.05 mm would absorb.</p>
+<p>The new intensities are in <code>_scaled.hkl</code>, a project with them in <code>_scaled.yaml</code>,
 and <code>_scaled.png</code> shows the scales. The symmetry of the project must be right, since the scales come from its equivalents. Not for composite
 or commensurate crystals or electrons. Files of CrysAlis and SAINT were tried and those of
 <code>integrate</code>; the layout of XDS follows its description.</p>
@@ -7883,6 +7896,10 @@ the company that runs its model: keep data out of the folder that must not leave
 <tr>
 <td><code>--try N</code></td>
 <td>refine with each of the first N of them, to see what they really do (0)</td>
+</tr>
+<tr>
+<td><code>--waves</code></td>
+<td>refine also with a wave of the occupancy in place of every crenel, and compare</td>
 </tr>
 <tr>
 <td><code>--wilson</code></td>

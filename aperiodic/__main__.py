@@ -2639,11 +2639,12 @@ def integrate(args):
             scans, args.cell, args.q, args.vectors, args.order, args.dmin,
             pool if count > 1 else None, lambda line: print(line, flush=True), args.domains)
     wave = scans[0].wavelength
-    doc = {"title": out.name, "cell": [round(float(v), 4) for v in found.setting.cell]}
+    doc = {"title": out.name, "cell": [round(float(v), 4) for v in found.setting.cell],
+           "cell_esd": [round(float(v), 5) for v in found.cell_esd]}
     if len(found.setting.q):
         q = [[round(float(c), 5) for c in v] for v in found.setting.q]
         doc["q"] = q[0] if len(q) == 1 else q
-    doc["symmetry"], n = images.symmetry_of(found, result, shares)
+    doc["symmetry"], told = images.symmetry_of(found, result, shares)
     doc["atoms"] = []
     data = out.with_suffix(".raw.hkl")
     if wave < .06:                                      # `scale` is for X-rays and neutrons
@@ -2665,7 +2666,7 @@ def integrate(args):
         doc["refine"] = {"twin": {"fractions": [round(float(v), 4) for v in shares[1:]]}}
     dump(doc, out.with_suffix(".yaml"))
     plot_integrated(scans, spots, found, result, out.with_suffix(".png"))
-    print(f"the intensities obey {n} rotations of the lattice, the inversion taken for granted")
+    print("\n".join(told))
     print(f"wrote {data}, {out.with_suffix('.yaml')}, {out.with_suffix('.png')}"
           + ("" if wave < .06 else f"; next: aperiodic scale {out.with_suffix('.yaml')}"))
     return 0

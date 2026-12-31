@@ -39,6 +39,9 @@ make of the cookbook's examples stands in the [manual](manual.md) beside each of
 | Bruker frames of oblong Photon detectors; Igor's text files of powder data | the pixel of 0.135 mm that all sizes of the detector have; files as J-PARC writes them |
 | A second part of a crystal or a second vector, where b is near c times the square root of 3 | drawn images: the turn of 60 degrees, one vector and more than 92 % of the spots, with the cell given or not |
 | A crystal and a powder in one refinement | intensities, weights and chi^2 are those of the two separate refinements together; derivatives by finite differences; from simulated data, where the crystal has satellites only, the size of the moments, their directions and the scale of the crystal come back |
+| Images of a crystal of three parts with a nearly hexagonal net | drawn images: one vector, beta 90.18 and turns of 120 degrees come back, with the cell given and without; the esds of cell and q against the scatter of 30 drawn crystals (0.7 to 1.2 times it with intensities enough) |
+| Statistics of scaled data | counts and sums made by hand; CC1/2 of equal signal and noise is 2/3 |
+| Crenels in `check` and `fit-check --waves` | least distances by stepping through t; the electrons of the cell from F(0); simulated crystals of both kinds are told apart, and first satellites, which see one harmonic, are not |
 | Different magnetic arrangements that fit the same data | the likeness against moments moved cell by cell under all eight operations of Pnma; a helix found again as the only one from a simulated crystal, and one of several from a weak simulated powder |
 | Moments held to a line, a circle or a plane | the number of parameters left, counted by hand; slopes against differences |
 | Intensities from images of modulated thiourea (Bruker, 787 images) | as measured, equivalent main reflections agree to 7.7 % (in SAINT's files to 21 %); scatter against SAINT's 5 to 17 % for strong ones |

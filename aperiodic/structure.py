@@ -370,6 +370,11 @@ class Structure:
             _turned_strips(atom.strips, op)
 
     @staticmethod
+    def share(atom):
+        """How much of the internal space the crenel of the atom leaves to it, 1 without one."""
+        return float(np.prod(atom.edges[Structure.limits(atom), 1]))
+
+    @staticmethod
     def limits(atom):
         """The numbers of the strips that limit the atom or carry polynomials. With several
         modulation vectors a strip of width 1 is none."""

@@ -1,4 +1,5 @@
 """From detector images to intensities: a crystal whose images are drawn here."""
+import sys
 
 import numpy as np
 import pytest
@@ -237,7 +238,7 @@ def test_a_twin_from_images_to_a_model(tmp_path, capsys):
     assert "the crystal has 2 parts" in said
     # c* and a are at right angles to each other and to b, about which half a turn changes nothing
     assert "degrees about [1 0 0]" in said or "degrees about (0 0 1)" in said
-    assert "obey 4 rotations" in said
+    assert "obey 4 of the 8 rotations" in said or "obey 4 of the 4 rotations" in said
     assert not main(["scale", str(tmp_path / "t.yaml")])
     assert "of 2 domains" in capsys.readouterr().out
     p = Project.load(tmp_path / "t_scaled.yaml")
@@ -376,3 +377,57 @@ def test_a_spot_that_nobody_predicted_does_not_spoil_the_rocking_curve():
     s[-8:] = -.1 * good.max()
     new = integrate.new_shape(shape, [(sums[0][0], sums[0][1], M, s)])
     assert np.diff(new.come).min() >= 0 and new.come[-1] == pytest.approx(1)
+
+
+# A cell that is nearly of higher symmetry ----------------------------------------------------
+NEARLY = 7.3, 6.1, 6.1 * 3**.5 * .99, 90, 90.18, 90
+
+
+def three_parts(monkeypatch, shares):
+    """Drawn: a monoclinic crystal whose b, c net is nearly hexagonal, and parts of it turned by
+    120 degrees about a*, with weak satellites along b."""
+    monkeypatch.setattr(sys.modules[__name__], "CELL", NEARLY)
+    monkeypatch.setattr(sys.modules[__name__], "intensity", lambda H: 4000 * np.where(
+        H[:, 3] == 0, 1, .3) * (1.1 + np.cos(1.7 * H[:, 0]) * np.cos(1.3 * H[:, 1])
+                                * np.cos(.9 * H[:, 2] + 2 * abs(H[:, 3]))))
+    images = sum(crystal_images(part=(turn(star([1, 0, 0]), a), w), noise=2., count=60,
+                                q=np.array([0, .3129, 0]))[0]
+                 for a, w in zip((0, 120., -120.), shares))
+    scans = [scan_of(np.random.default_rng(3).poisson(images).astype(np.uint16))]
+    return scans, [integrate.find_spots(s) for s in scans]
+
+
+@pytest.mark.parametrize("given", [True, False])
+def test_three_parts_and_one_vector(monkeypatch, given):
+    """The satellites of the smaller parts are no second vector, beta is not 90, and the law is
+    the one that was drawn, not one that a cell with beta = 90 would allow as well."""
+    scans, spots = three_parts(monkeypatch, (.8, .13, .07))
+    _, found = integrate.orient(scans, spots, NEARLY if given else None)
+    s = found.setting
+    assert len(s.q) == 1 and len(s.parts) == 3 and found.share > .95
+    lengths = sorted(s.cell[:3])
+    assert lengths == pytest.approx(sorted(NEARLY[:3]), rel=1e-3)
+    assert max(abs(s.cell[3:] - 90)) == pytest.approx(.18, abs=.03)
+    assert np.sort(abs(s.q[0]))[-1] == pytest.approx(.3129, abs=1e-3)
+    ways = domains.symmetries(s.UB)
+    turned = [domains.apart(part, np.eye(3), ways) for part in s.parts[1:]]
+    assert turned == pytest.approx([120, 120], abs=.5)      # 60 would do as well if beta were 90
+    assert found.misfit.max() < .06
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_a_given_vector_in_a_cell_near_ninety(monkeypatch, seed):
+    """q of no symmetry belongs to one choice of the axes; a lattice that is nearly orthogonal
+    fits in four, and only one of them has the satellites where they are. Cell and q come out
+    right within their esds."""
+    q = np.array([.05, .3129, .11])
+    monkeypatch.setattr(sys.modules[__name__], "CELL", (7.3, 6.1, 10.46, 90, 91.2, 90))
+    images = .4 * crystal_images(noise=2., count=60, q=q)[0]
+    scans = [scan_of(np.random.default_rng(seed).poisson(images).astype(np.uint16))]
+    _, f = integrate.orient(scans, [integrate.find_spots(s) for s in scans], CELL, q=q)
+    assert f.share > .9 and f.setting.q[0] == pytest.approx(q, abs=2e-3)
+    free = [0, 1, 2, 4]
+    pulls = np.r_[(f.setting.cell - CELL)[free] / f.cell_esd[free],
+                  (f.setting.q[0] - q) / f.q_esd[0]]
+    assert (f.cell_esd[[3, 5]] == 0).all() and (f.cell_esd[free] > 1e-5).all()
+    assert np.sqrt((pulls**2).mean()) < 2.5 and abs(pulls).max() < 5

@@ -5,7 +5,7 @@ import numpy as np
 
 from .compare import correlations, strongest
 from .export import contents
-from .geometry import element, images, translations
+from .geometry import Geometry, element, translations
 from .moments import largest_moment
 from .neutrons import atomic_weight
 from .transform import symbol
@@ -20,10 +20,12 @@ FREE_ION = 10.7                           # muB: the largest moment of any ion, 
 # The model --------------------------------------------------------------------------------
 def shortest(st, count=6):
     """[(distance, sum of the covalent radii, label, label, occupancies together)] of the pairs of
-    atoms that are nearest for their size, at their average places; none if the cell is too large."""
+    atoms that are nearest for their size; none if the cell is too large. In a modulated structure
+    the least distance of those that are there together, at any phase t."""
     if st.subsystems or not st.atoms:
         return []
-    every = images(st)
+    geometry = Geometry(st, steps=50)
+    every = geometry.images
     if len(every) > MOST_ATOMS:
         return []
     x = np.array([m.x for m in every])
@@ -38,14 +40,40 @@ def shortest(st, count=6):
         length[(length < 1e-9) & (of == i)[:, None]] = np.inf      # itself
         length[[not atom.meets(st.atoms[k]) or m.op > 0 and min(atom.part, st.atoms[k].part) < 0
                 for k, m in zip(of, every)]] = np.inf
-        length = length.min(axis=1)
-        for k in np.argsort(length / (radii[of] + radii[i]))[:count + 1]:
+        home = next(m for m in every if m.atom == i)
+        for k, distance, occ in _nearest(geometry, home, every, length, steps, radii[of] + radii[i],
+                                         count + 1):
             pair = tuple(sorted((atom.label, st.atoms[of[k]].label)))
-            row = (float(length[k]), float(radii[of[k]] + radii[i]), *pair,
-                   atom.occ + st.atoms[of[k]].occ)
+            row = (distance, float(radii[of[k]] + radii[i]), *pair, occ)
             if pair not in out or row < out[pair]:
                 out[pair] = row
     return sorted(out.values(), key=lambda v: v[0] / v[1])[:count]
+
+
+def _nearest(geometry, home, every, length, steps, radii, count):
+    """[(number of the image, distance, occupancies together)] of the `count` nearest to `home`
+    from `length`, the average distances (images, steps)."""
+    st, atom = geometry.structure, geometry.structure.atoms[home.atom]
+    if not geometry.modulated:
+        near = length.min(axis=1)
+        return [(k, float(near[k]), atom.occ + st.atoms[every[k].atom].occ)
+                for k in np.argsort(near / radii)[:count]]
+    out = {}
+    order = np.argsort(length / radii[:, None], axis=None)[:12 * count]
+    for k, s in zip(*np.unravel_index(order, length.shape)):
+        if not np.isfinite(length[k, s]):
+            continue
+        d = every[k].x - home.x
+        P0, _, here = geometry.position(home)
+        P1, _, there = geometry.position(every[k], np.round(steps[s] - np.round(d)).astype(int))
+        both = here & there
+        if not both.any():                                       # they take turns
+            continue
+        away = np.linalg.norm(P1 - P0, axis=1)[both].min()
+        if k not in out or away < out[k]:
+            out[k] = float(away)
+    return [(k, d, atom.occ + st.atoms[every[k].atom].occ)
+            for k, d in sorted(out.items(), key=lambda v: v[1] / radii[v[0]])[:count]]
 
 
 def formula(st):

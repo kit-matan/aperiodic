@@ -500,10 +500,11 @@ def _parts(setting, scans, what):
 
 
 def refine_geometry(scans, spots, H, setting, what=("shift", "tilt", "q"), use=None, cycles=12,
-                    part=None):
+                    part=None, sure=None):
     """Least squares on the positions of the spots, indexed as H (one array for each scan) on the
     lattices of the parts numbered `part`: (setting, residuals of each scan as i, j in pixels and
-    z in images)."""
+    z in images). With `sure`, the components of each q that symmetry fixes, also the standard
+    deviations of the cell and of the vectors, from the scatter of the spots themselves."""
     which = detectors(scans)
     use = [np.ones(len(s), bool) for s in spots] if use is None else use
     part = [np.zeros(len(s), int) for s in spots] if part is None else part
@@ -545,8 +546,9 @@ def refine_geometry(scans, spots, H, setting, what=("shift", "tilt", "q"), use=N
     def cost(r):                                        # Cauchy: far spots hardly count
         return np.log1p((r / 3) ** 2).sum()
     now = cost(r)
-    for _ in range(cycles):
-        J = np.empty((len(r), len(p)))
+
+    def slopes(p):
+        J = np.empty((whole, len(p)))
         new = back(p)
         seen = [adjusted(scan, new, d) for scan, d in zip(scans, which)]
         for n in range(len(p)):
@@ -554,6 +556,9 @@ def refine_geometry(scans, spots, H, setting, what=("shift", "tilt", "q"), use=N
             e[n] = scale[n] * .02
             same = moves[n], None if scene[n] else seen
             J[:, n] = (f(p + e, *same) - f(p - e, *same)) / .04
+        return J
+    for _ in range(cycles):
+        J = slopes(p)
         w = 1 / (1 + (r / 3) ** 2)
         N, g = J.T @ (J * w[:, None]), J.T @ (w * r)
         D = np.maximum(np.diag(N), 1e-6 * np.diag(N).max() + 1e-12)
@@ -571,6 +576,25 @@ def refine_geometry(scans, spots, H, setting, what=("shift", "tilt", "q"), use=N
         if done:
             break
     found = back(p)
+    if sure is not None:
+        cells = len(FREE[setting.system])
+        at_q = cells + 3 * len(scans)
+        free = np.ones(len(p), bool)
+        free[[at_q + 3 * n + c for n, fixed in enumerate(sure) for c in fixed]] = False
+        J, w = slopes(p)[:, free], 1 / (1 + (r / 3) ** 2)
+        inverse = np.linalg.pinv(J.T @ (J * w[:, None]), hermitian=True)
+        # each spot tells of its own error: pixels and images scatter differently
+        G = (J * (w * r)[:, None])[:ends[-1]]
+        G = G.reshape(-1, 3, G.shape[1]).sum(axis=1)
+        spread = np.zeros(len(p))
+        spread[free] = np.sqrt(np.maximum(np.diag(inverse @ (G.T @ G) @ inverse), 0)
+                             * (ends[-1] / max(ends[-1] - free.sum(), 1)))
+        spread *= scale
+        cell = np.zeros(6)
+        cell[list(FREE[setting.system])] = spread[:cells]
+        same = {"t": (0, 0, 2), "h": (0, 0, 2), "c": (0, 0, 0)}.get(setting.system, (0, 1, 2))
+        cell[:3] = cell[list(same)]
+        return found, cell, spread[at_q:at_q + setting.q.size].reshape(-1, 3)
     return found, [off(k, adjusted(scan, found, which[k]), found, seen_at(k, slice(None)))
                    for k, scan in enumerate(scans)]
 
@@ -1440,15 +1464,16 @@ def on_known_cell(UB, cell, within=.08):
 
 
 def crystal_system(cell):
-    """The letter of the system whose metric a cell has, to 0.02 A and 0.2 degrees; the axes of
-    the conventional setting only."""
+    """The letter of the system whose metric a cell has that somebody wrote down; the axes of the
+    conventional setting only. An angle of 90.1 degrees is meant: it is no right angle."""
     (a, b, c), angles = cell[:3], np.array(cell[3:])
-    right = abs(angles - 90) < .2
+    right = abs(angles - 90) < .005
+    alike = abs(a - b) < 2e-4 * a
     if right.all():
-        if abs(a - b) < .004 * a:
-            return "c" if abs(a - c) < .004 * a else "t"
+        if alike:
+            return "c" if abs(a - c) < 2e-4 * a else "t"
         return "o"
-    if right[:2].all() and abs(angles[2] - 120) < .2 and abs(a - b) < .004 * a:
+    if right[:2].all() and abs(angles[2] - 120) < .005 and alike:
         return "h"
     return "m" if right[0] and right[2] else "a"
 
@@ -1466,6 +1491,8 @@ class Orientation:
     share: float                        # of the spots, without those the scans cut, is indexed
     part: list                          # the part of the crystal each spot belongs to
     shared: list                        # and whether it may belong to several
+    cell_esd: np.ndarray = None
+    q_esd: np.ndarray = None
 
 
 def orient(scans, spots, cell=None, q=None, vectors=3, order=4, fixed_geometry=False, parts=4):
@@ -1488,8 +1515,9 @@ def orient(scans, spots, cell=None, q=None, vectors=3, order=4, fixed_geometry=F
         except (ValueError, np.linalg.LinAlgError):
             pass
     found = out[1].setting.q
-    if q is None and parts > 1 and len(found) > 1 and len(out[1].setting.parts) == 1:
-        # one of the vectors may only stand for a second part of the crystal
+    have = len(out[1].setting.parts)
+    if q is None and parts > have and len(found) > 1:
+        # one of the vectors may only stand for a further part of the crystal
         begin = out[1].setting.UB if cell is None else None
         for fewer, known in ((len(found) - 1, None), *((0, np.delete(found, k, 0))
                                                        for k in range(len(found)))):
@@ -1498,8 +1526,36 @@ def orient(scans, spots, cell=None, q=None, vectors=3, order=4, fixed_geometry=F
                                 begin)
             except (ValueError, np.linalg.LinAlgError):
                 continue
-            if len(other[1].setting.parts) > 1 and other[1].share > out[1].share - .02:
-                return other
+            if len(other[1].setting.parts) > have and other[1].share > out[1].share - .02:
+                out = other
+                break
+    found = out[1].setting.q
+    if q is None and len(out[1].setting.parts) > 1 and len(found) == 1 and out[1].limits[0] > 1:
+        # half a vector takes up spots of the other parts by chance: the whole one needs none
+        twice = 2 * found - np.rint(2 * found)
+        try:
+            other = _orient(scans, spots, cell, twice, 0, order, fixed_geometry, parts,
+                            out[1].setting.UB if cell is None else None)
+            if abs(twice).max() > .02 and other[1].share > out[1].share - .005:
+                out = other
+        except (ValueError, np.linalg.LinAlgError):
+            pass
+    setting = out[1].setting
+    if cell is None and q is None and setting.system == "o" and len(setting.parts) > 1 \
+            and out[1].misfit.max() > .06:
+        # a twin hides an angle a little off 90 degrees: its parts lean to both sides
+        tries = []
+        for b, c, a in ((0, 1, 2), (1, 2, 0), (2, 0, 1)):
+            length = setting.cell
+            try:
+                tries.append(orient(scans, spots, [length[a], length[b], length[c], 90, 90.15, 90],
+                                    q, vectors, order, fixed_geometry, parts))
+            except (ValueError, np.linalg.LinAlgError):
+                continue
+        for other in sorted(tries, key=lambda t: t[1].misfit.sum())[:1]:
+            if other[1].misfit.sum() < .6 * out[1].misfit.sum() \
+                    and other[1].share > out[1].share - .01:
+                out = other
     return out
 
 
@@ -1593,6 +1649,9 @@ def _orient(scans, spots, cell, q, vectors, order, fixed_geometry, parts=1, begi
                 best[ok & better] = miss[ok & better]
                 # two spots that touch are found as one, in a place that is neither's
                 ways += ok | (abs(h - np.rint(h)) < .15).all(axis=1)
+                if len(setting.parts) > 1 and len(setting.q):
+                    ways += ~ok & (abs(h - np.rint(h)) >= .15).any(axis=1) \
+                        & peaks.index(h, setting.q, limits, .1)[1]
             shared.append(ways > 1)
             taken.append(np.isfinite(best))
             use.append(taken[-1] & (np.linalg.norm(x, axis=1) < far) & ~p.edge
@@ -1635,6 +1694,29 @@ def _orient(scans, spots, cell, q, vectors, order, fixed_geometry, parts=1, begi
                              "geometry the headers do not describe")
         setting, r = refine_geometry(scans, spots, H, setting, what, use, 8, part)
         return H, use, r
+
+    def parts_the_right_way_round():
+        """With beta near 90 degrees half a turn about a nearly leaves the lattice as it is: which
+        of the two a part has, only its finer places tell."""
+        nonlocal setting
+        axis = np.linalg.inv(setting.UB)[0]
+        other = turn(axis / np.linalg.norm(axis), 180.)
+        indexed(.05, 0)
+        fair = [t & ~v & ~p.edge & (p.I > 8 * p.sigma) for t, v, p in zip(taken, shared, spots)]
+        x, own = (np.concatenate([a[f] for a, f in zip(v, fair)]) for v in (positions(), part))
+        new = setting.parts.copy()
+        for k in range(1, len(new)):
+            miss = []
+            for R in (new[k], new[k] @ other):
+                h = x[own == k] @ R @ np.linalg.inv(setting.UB).T
+                n, ok = peaks.index(h, setting.q, limits, .06)
+                d = (n[:, :3] + n[:, 3:] @ setting.q - h) @ setting.UB.T
+                miss.append(np.where(ok, np.linalg.norm(d, axis=1), .06))
+            if len(miss[0]) >= 20 and miss[1].mean() < miss[0].mean():
+                new[k] = new[k] @ other
+        changed = (new != setting.parts).any()
+        setting = replace(setting, parts=new)
+        return changed
 
     def misfit(r, use):
         return np.nanmedian(abs(np.concatenate([a[u] for a, u in zip(r, use)])), axis=0)
@@ -1707,6 +1789,11 @@ def _orient(scans, spots, cell, q, vectors, order, fixed_geometry, parts=1, begi
         steps = ((.3, 10, (), 5 * size), (.2, 10, (), 10 * size), (.15, 10, (), 20 * size)) + steps
     for within, brightest, what, far in steps:
         _, use, r = refined(within, brightest, what, far)
+    if cell is not None and crystal_system(cell) == "m" and \
+            (peaks.cell_of(setting.UB)[4] - 90) * (cell[4] - 90) < 0:
+        # near 90 degrees a and c fit both ways round: take beta on the side that was given
+        setting = in_system(setting.UB @ np.diag([1., -1, -1]), setting.system)
+        _, use, r = refined(within, brightest, what, far)
     # as much symmetry as the spots bear
     plain, before = setting, misfit(r, use)
     if flat and not fixed_geometry:                     # only right angles tell of distortion
@@ -1729,6 +1816,15 @@ def _orient(scans, spots, cell, q, vectors, order, fixed_geometry, parts=1, begi
         setting = replace(setting, q=np.reshape(np.array(q, float), (-1, 3)))
         limits = [min(order, 2)] * len(setting.q)
         free += ("q",)
+        # the lattice looks the same from several sides, the satellites need not
+        ways = []
+        for T in peaks.lattice_rotations(setting.UB, .003):
+            h = np.concatenate(fractions()) @ T
+            ways.append((peaks.index(h, setting.q, limits, .05)[1].mean() + 1e-3 * (T == np.eye(3))
+                         .all(), T))
+        T = max(ways, key=lambda w: w[0])[1]
+        if (T != np.eye(3)).any():
+            setting = in_system(setting.UB @ np.linalg.inv(T).T, setting.system)
     elif vectors:
         found = vectors_found()
         half = [v for v in found if abs(2 * v.q - np.rint(2 * v.q)).max() < .02]
@@ -1756,6 +1852,11 @@ def _orient(scans, spots, cell, q, vectors, order, fixed_geometry, parts=1, begi
     if q is not None or vectors:
         look_for_parts(.1)
     H, use, r = refined(.025, 8, free)
+    if len(setting.parts) > 1 and setting.system == "m" and abs(setting.cell[4] - 90) < 1:
+        for _ in range(3):
+            if not parts_the_right_way_round():
+                break
+            H, use, r = refined(.025, 8, free)
     if not fixed_geometry and sum(u.sum() for u in use) > 1000:
         H, use, r = refined(.025, 8, (*free, "warp"))
     fixed = []
@@ -1768,6 +1869,10 @@ def _orient(scans, spots, cell, q, vectors, order, fixed_geometry, parts=1, begi
                             + (("warp",) if setting.warp is not None else ()))
     rule = lattice_rule(np.concatenate(H)[np.concatenate(use)])
     end = misfit(r, use)
+    _, cell_esd, q_esd = refine_geometry(
+        scans, spots, H, setting, tuple(dict.fromkeys((*free, "q")))
+        + (("warp",) if setting.warp is not None else ()), use, 0, part,
+        fixed or [[] for _ in setting.q])
     H, _ = indexed(.05, 0)
     # the largest part is the first
     size = sum(np.bincount(n[t & ~v], p.I[t & ~v], len(setting.parts))
@@ -1786,7 +1891,7 @@ def _orient(scans, spots, cell, q, vectors, order, fixed_geometry, parts=1, begi
             lines.append(f"{s.name}: only {100 * g.mean():.0f} % of its spots are indexed: other "
                          "crystals, a cell, ice or powder, or satellites of a further vector")
     return scans, Orientation(setting, H, good, limits, rule, end, fixed, lines, share,
-                              part, shared)
+                              part, shared, cell_esd, q_esd)
 
 
 def _with(UB, vectors):
@@ -2183,7 +2288,8 @@ def averaged(H, I, sigma):
 
 
 def symmetry_of(found, result, shares=(1.0,)):
-    """The operations for `scale`: rotations of the intensities, and the lattice's centring.
+    """The operations for `scale`, rotations of the intensities and the lattice's centring, and
+    lines that tell which rotations of the lattice they obey.
     `shares` are those of the parts of a twin, whose spots count if they belong to one alone."""
     from .cell import Cell
     from .solve import diffraction_groups, lattice_rotations
@@ -2200,7 +2306,24 @@ def symmetry_of(found, result, shares=(1.0,)):
                                                       q if len(q) else None)]
     groups, R = diffraction_groups(H, I, rotations)
     shifts = [np.zeros(n)] + ([np.asarray(v, float) for v in found.rule.vectors])
-    return [str(Operation(m, v % 1)) for v in shifts for m in groups[0]], len(groups[0])
+    held = {m.tobytes() for m in groups[0]}
+    lines = [f"the intensities obey {len(groups[0])} of the {len(rotations)} rotations and "
+             "reflections of the lattice, the inversion taken for granted"]
+    told = set()
+    for m, r in zip(rotations, R):
+        if np.array_equal(abs(m), np.eye(n)) and len(set(np.diag(m)[:3])) == 1 \
+                or (-m).tobytes() in told or not np.isfinite(r):
+            continue
+        told.add(m.tobytes())
+        proper = m if np.linalg.det(m[:3, :3]) > 0 else -m
+        name = str(Operation(proper, np.zeros(n))).removesuffix(",+1")
+        for old, new in zip(("x1", "x2", "x3"), "xyz"):
+            name = name.replace(old, new)
+        lines.append(f"  {name:20s} R {r:.3f}"
+                     + ("" if m.tobytes() in held else "   not obeyed"))
+    if len(lines) > 13:
+        lines = lines[:1] + sorted(lines[1:], key=lambda x: x.endswith("obeyed"))[:12]
+    return [str(Operation(m, v % 1)) for v in shifts for m in groups[0]], lines
 
 
 def summary(result, limits):
@@ -2219,6 +2342,7 @@ def process(scans, cell=None, q=None, vectors=3, order=None, dmin=None, pool=Non
             parts=4):
     """(scans, spots, Orientation, Integrated, d, shares of up to `parts` parts of a twin):
     everything from images to intensities."""
+    from .project import number
     bad = {}
     for k, d in enumerate(detectors(scans)):
         if d not in bad:
@@ -2238,11 +2362,13 @@ def process(scans, cell=None, q=None, vectors=3, order=None, dmin=None, pool=Non
                           parts=parts)
     for line in found.lines:
         tell(line)
-    tell("cell " + " ".join(f"{v:.4f}" for v in found.setting.cell) + f", centring "
+    tell("cell " + " ".join(number(v, e) if e else f"{v:.4g}" for v, e in
+                            zip(found.setting.cell, found.cell_esd)) + ", centring "
          f"{found.rule.letter}")
     for k, (v, fixed, m) in enumerate(zip(found.setting.q, found.fixed, found.limits), 1):
-        tell(f"q{k} = " + " ".join("0" if n in fixed and c == 0 else f"{c:.5f}"
-                                   for n, c in enumerate(v)) + f"   (satellites to order {m})")
+        tell(f"q{k} = " + " ".join(number(c, e) if e and n not in fixed else f"{c:.5g}"
+                                   for n, (c, e) in enumerate(zip(v, found.q_esd[k - 1])))
+             + f"   (satellites to order {m})")
     if len(found.setting.parts) > 1:
         tell(f"the crystal has {len(found.setting.parts)} parts, a twin or crystals grown together")
     tell(f"{100 * found.share:.1f} % of the spots are indexed; the strong ones are predicted to "

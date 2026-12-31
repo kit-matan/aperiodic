@@ -31,7 +31,7 @@ def contents(structure):
     for i, atom in enumerate(structure.atoms):
         name = neutral(atom.element)
         out[name] = out.get(name, 0.0) \
-            + atom.occ * atom.count * structure.multiplicity(i)
+            + atom.occ * structure.share(atom) * atom.count * structure.multiplicity(i)
     return dict(sorted(out.items(), key=lambda v: (v[0] != "C", v[0] != "H", v[0])))
 
 

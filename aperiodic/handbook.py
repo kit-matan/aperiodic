@@ -146,11 +146,11 @@ def _words(text):
 
 
 def look_up(words):
-    """The sections with this title; else those that have all of the words, the best first."""
+    """The sections with this title, then the others that have all of the words, the best first."""
     asked = " ".join(words).lower().strip()
     exact = [s for s in sections() if s.level > 1 and s.title.lower() == asked]
+    out = []
     if exact:                            # with what stands below it, unless that is a chapter
-        out = []
         for s in exact:
             k = sections().index(s)
             out.append(s)
@@ -158,14 +158,14 @@ def look_up(words):
                 if below.level <= s.level:
                     break
                 out.append(below)
-        return out
     wanted, scored = _words(asked), []
     for s in sections():
         title, text = s.path.lower(), s.text.lower()
         if s.level > 1 and all(w in title or w in text for w in wanted):
             scored.append((sum(20 * (w in s.title.lower()) + 5 * (w in title)
                                + min(text.count(w), 5) for w in wanted), s))
-    return [s for _, s in sorted(scored, key=lambda v: -v[0])]
+    return out + [s for _, s in sorted(scored, key=lambda v: -v[0])
+                  if not any(s is one for one in out)]
 
 
 def printed(found, longest=LONGEST):

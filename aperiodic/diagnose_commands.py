@@ -8,12 +8,12 @@ import numpy as np
 
 from . import answers
 from .beside import CrystalPattern
-from .diagnose import (EXPECTED, attempt, impacts, normal, reached, shells, stretches, systematic,
-                       wilson)
+from .diagnose import (EXPECTED, attempt, impacts, normal, reached, shells, smoothed, stretches,
+                       systematic, wilson)
 from .joint import JointRefinement
 from .plots import plot_check
 from .powder import PowderRefinement
-from .project import PowderProject, Project
+from .project import PowderProject, Project, dump, with_paths
 
 
 def _powder_parts(r, yc):
@@ -176,6 +176,54 @@ def _show_impacts(r, args):
                   flush=True)
 
 
+def _show_steps(p, r, result, args, out):
+    """Of crenels: whether a smooth wave of the occupancy, which has as many parameters or one
+    more, fits better than their sharp steps."""
+    found = smoothed(p.updated(r))
+    if found is None:
+        if args.waves:
+            print("no crenel that a wave could stand for: those with polynomials or in links or "
+                  "conditions are left alone")
+        return
+    doc, labels = found
+    if not args.waves:
+        print(f"{', '.join(labels)}: there or not, in sharp steps (crenel). Whether a smooth wave "
+              "of the occupancy fits better is told by --waves")
+        return
+    path = Path(f"{out}_waves.yaml")
+    dump(with_paths(doc, p.folder, path.parent), path)
+    other = Project.load(path)
+    s = other.refinement() if isinstance(other, PowderProject) else \
+        other.refinement(other.reflections()[0])
+    if hasattr(s, "quiet"):
+        s.quiet = True
+    new = s.refine(cycles=p.settings.get("cycles", 50))
+    dump(with_paths(other.updated(s), other.folder, path.parent), path)
+    rows = [("steps", result, r), ("waves", new, s)]
+    print(f"the occupancy of {', '.join(labels)} in steps, or as a wave of one harmonic:")
+    print(f"  {'':8s}{'chi^2':>12s} {'parameters':>11s} {'BIC':>12s} "
+          f"{'Rwp' if hasattr(new, 'Rwp') else 'R1':>8s}")
+    w = r._weights(r.calculate()[0])         # of both, or a worse fit could look as good
+    unit = None
+    for name, found, one in rows:
+        y, n = one.calculate()[0], found.n_parameters
+        chi2 = float((w * (one.y - y)**2).sum())
+        unit = unit or chi2 / max(len(y) - n, 1)
+        print(f"  {name:8s}{chi2:12.1f} {n:11d} {chi2 / unit + n * np.log(len(y)):12.1f} "
+              f"{found.Rwp if hasattr(found, 'Rwp') else found.R1:8.4f}"
+              + ("" if found.converged else "  NOT CONVERGED"))
+    print("the lower BIC is the likelier, by a difference of 10 or more clearly")
+    H = getattr(getattr(r, "data", None), "H", None)
+    if H is None:
+        return
+    n = np.arange(2, abs(H[:, 3:]).max() + 1)
+    widths = [a.crenel[1] for a in r.structure.atoms if np.size(a.crenel) == 2]
+    if all((abs(np.sin(np.pi * n * w)) / n < 0.05).all() for w in widths):
+        print(f"satellites up to order {n[-1] if len(n) else 1} see of such steps the first "
+              "harmonic only: they tell how high the wave is, not whether it goes in steps")
+    print(f"wrote {path}, with the waves")
+
+
 def fit_check(args):
     """Where a fit is bad, whether the esds of the data are right, and which held parameters would
     mend it."""
@@ -227,6 +275,7 @@ def fit_check(args):
             statistics = _show_wilson(r.structure, r.data, False)
     plot_check(f"{out}.png", parts, statistics)
     print(f"wrote {out}.png", flush=True)
+    _show_steps(p, r, result, args, out)
     if args.most:
         _show_impacts(r, args)
     return 0 if result.converged else 1
@@ -244,6 +293,8 @@ def add(sub):
                    "(15); 0 leaves them out, which is quicker with 'dynamical'")
     c.add_argument("--try", type=int, default=0, metavar="N", dest="attempt", help="refine with "
                    "each of the first N of them, to see what they really do (0)")
+    c.add_argument("--waves", action="store_true", help="refine also with a wave of the occupancy "
+                   "in place of every crenel, and compare")
     c.add_argument("--wilson", action="store_true", help="only the statistics of a crystal's "
                    "intensities")
     c.add_argument("-o", "--output", help="name of the drawing (PROJECT_check.png)")
