@@ -23,9 +23,9 @@ KINDS = {"distance": (2, 0.02), "apart": (2, 0.02), "bump": (None, 0.02), "angle
          "isotropic_U": (None, 0.1), "sum": (None, 0.01),
          "waves": (None, 0.02)}                         # atoms, usual esd
 WAVES = {"line": "the moment of each atom stays on a line of its own",
-         "collinear": "the waves of all these atoms have one direction",
+         "collinear": "the moments of all these atoms have one direction",
          "circle": "the moment of each atom goes round a circle",
-         "coplanar": "the waves of all these atoms lie in one plane"}
+         "coplanar": "the moments of all these atoms lie in one plane"}
 KEYS = {*KINDS, "esd", "atoms", "within", "shear", "value", "ratio"}
 CONTACT, POLAR = 0.5, 0.9            # Angstrom: `bump` lets atoms come nearer than their van der
                                      # Waals radii by this, and by this where there may be a
@@ -140,9 +140,10 @@ class Restraints:
             chosen, atoms = block.pop("atoms", None) or ["*"], []
             for pattern in [chosen] if isinstance(chosen, str) else chosen:
                 hits = [i for i, a in enumerate(st.atoms) if fnmatchcase(a.label, str(pattern))
-                        and len(a.moment_mod)]
+                        and (len(a.moment_mod) if {*what} & {"line", "circle"} else a.magnetic)]
                 if not hits:
-                    raise ValueError(f"waves: '{pattern}' matches no atom with a modulated moment")
+                    raise ValueError(f"waves: '{pattern}' matches no atom with a "
+                                     + "modulated " * bool({*what} & {"line", "circle"}) + "moment")
                 atoms += [i for i in hits if i not in atoms]
             if st.subsystems:
                 raise ValueError("waves: not for a composite")
@@ -265,8 +266,9 @@ class Restraints:
         return self.found
 
     def _waves(self, item):
-        """The sines and cosines of the moments are vectors of a line, a circle or a plane. What
-        sticks out of the best line or plane is the residual, in Bohr magnetons."""
+        """The mean moments and the sines and cosines of the waves are vectors in a line or a
+        plane; those of one wave can make a circle. What sticks out of the best line or plane is
+        the residual, in Bohr magnetons."""
         st, rows = self.structure, []
         unit = st.cell.direct / st.cell.lengths[:, None]
         turns = {tuple(np.round(op.R3 * np.linalg.det(op.R3)).astype(int).ravel())
@@ -276,6 +278,12 @@ class Restraints:
         vectors, slopes = [], []
         for i in item["atoms"]:
             atom, first = st.atoms[i], len(vectors)
+            if atom.moment.any():
+                J = np.zeros((3, st.lead + len(self.names)))
+                for x, along in zip("xyz", unit):
+                    J[:, st.lead + self.names.index(f"{atom.label}.m{x}")] = along
+                vectors.append(atom.moment @ unit)
+                slopes.append(J)
             for n, wave in enumerate(atom.moment_mod, 1):
                 for part, v in zip("sc", wave):
                     J = np.zeros((3, st.lead + len(self.names)))
@@ -295,7 +303,7 @@ class Restraints:
                 rows.append(self._flat(vectors[first:], slopes[first:], [np.eye(3)], 1))
                 self._tell(item, f"line {atom.label}", rows[-1][0])
         for kind, size in ("collinear", 1), ("coplanar", 2):
-            if kind in item["target"]:
+            if kind in item["target"] and len(vectors) >= size:
                 rows.append(self._flat(vectors, slopes, turns, size))
                 self._tell(item, kind, rows[-1][0])
         return rows

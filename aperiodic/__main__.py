@@ -31,6 +31,7 @@ from .friedel import better_weights, by_quotients
 from .geometry import Geometry
 from .model import with_tensors
 from .neutrons import scattering_length
+from .arrangements import ALIKE as SAME, Arrangement
 from .moments import domain_laws, largest_moment, moment_sizes, of_crystal, of_powder
 from .plots import (plot_backgrounds, plot_calibration, plot_distances, plot_folded, plot_layer,
                     plot_lines, plot_path, plot_pattern, plot_plane, plot_profile, plot_series,
@@ -1455,6 +1456,16 @@ def magnetic(args):
             raise ValueError("--solve is the number of starts of each group")
         if lost:
             raise ValueError(f"name the ion for the form factor: --atoms {lost[0]}=Fe3+")
+    kinds = args.waves or ["free"]
+    if args.waves and args.solve is None:
+        raise ValueError("--waves needs --solve")
+    if args.within is None:
+        args.within = 5.0
+    elif args.solve is None:
+        raise ValueError("--within needs --solve")
+    elif args.within < 0:
+        raise ValueError("--within is a percentage of chi^2")
+    written = 0
     if folder:
         folder.mkdir(parents=True, exist_ok=True)
         taken = [n for n in (folder / f"magnetic_{prefix}{s.name}.yaml"
@@ -1495,20 +1506,25 @@ def magnetic(args):
             off_zero(model, args.moment / 50)
             doc, notes = subgroup_document(p.doc, st, model, s.supercell,
                                            phase.name if powder else None, vectors)
+        docs = {}
         if args.solve:
-            print(f"fitting {s.name}", file=sys.stderr, flush=True)
-            doc = _fitted(args, doc, p.folder, s, a, phase.name if powder else None, fits, notes)
-        if folder:
-            doc = with_paths(doc, p.folder, folder)
-            dump(doc, folder / f"magnetic_{s.name}.yaml")
+            for kind in kinds if model.group.modulated else ("free",):
+                name = s.name if kind == "free" else f"{s.name}_{kind}"
+                print(f"fitting {name}", file=sys.stderr, flush=True)
+                docs |= _fitted(args, doc, p.folder, s, a, st, phase.name if powder else None,
+                                fits, notes, name, kind)
+        for name, one in (docs or {s.name: doc} if folder else {}).items():
+            dump(with_paths(one, p.folder, folder), folder / f"magnetic_{name}.yaml")
+            written += 1
     if unlike == len(chosen):
         print("none of these groups fits: " + ("try --all, --mix or another k" if not args.all
                                                else "try --mix or another k"))
         return 1
     if args.solve:
-        _ranking(fits)
+        _ranking([f[:6] for f in fits])
+        _different(fits, args.within / 100)
         if folder:
-            print(f"wrote {len(chosen) - unlike} projects magnetic_*.yaml to {folder}, with these moments; "
+            print(f"wrote {written} projects magnetic_*.yaml to {folder}, with these moments; "
                   "refine the best ones with the rest of the structure")
     elif folder:
         print(f"wrote {len(chosen) - unlike} projects magnetic_*.yaml to {folder}, with starting moments "
@@ -1630,9 +1646,15 @@ def _best_subgroups(fits, parent):
               "that fits is the one to take")
 
 
-def _fitted(args, doc, folder, solution, analysis, phase, fits, notes):
-    """The project of a magnetic group with the moments that fit the data best."""
+def _fitted(args, doc, folder, solution, analysis, parent, phase, fits, notes, name, kind):
+    """{name: project} of a magnetic group with the moments that fit the data best, and with
+    those of the other minima that fit nearly as well."""
     kept, laws = getattr(analysis, "keep", None), []
+    if kind != "free":
+        held = {"waves": kind.split("+")}
+        doc = {**doc, "phases": [{**b, "restraints": [*(b.get("restraints") or []), held]}
+                                 if b.get("name") == phase else b for b in doc["phases"]]} \
+            if phase else {**doc, "restraints": [*(doc.get("restraints") or []), held]}
     if phase:
         p = PowderProject(doc, folder)
         search, held = of_powder(p, phase, args.seed), False
@@ -1658,12 +1680,29 @@ def _fitted(args, doc, folder, solution, analysis, phase, fits, notes):
                 st = p.structure
         data, _ = p.reflections()
         search, held = of_crystal(p, data, laws, args.seed)
-    fit = search.fit(args.solve, args.moment if args.moment != 1 else 2.0)
-    search.r.set(fit.values)
-    size = largest_moment(st)
-    fits.append((fit, solution.name, size, len(laws) + 1, search.without(), phase is not None))
-    fit.scale_held = held
-    search.r.set(fit.values)
+    # what makes another domain of a powder or of a crystal that has them all; else only -1 does
+    turns = [np.eye(3), -np.eye(3)] if args.single_domain and not phase else None
+
+    def arrangement():
+        return Arrangement(st, parent.group.operations, solution.supercell, turns)
+
+    fit = search.fit(args.solve, args.moment if args.moment != 1 else 2.0,
+                     within=args.within / 100, arrangement=arrangement)
+    out = {}
+    for n, one in enumerate([fit, *fit.others], 1):
+        search.r.set(one.values)
+        label, one.scale_held = name if n == 1 else f"{name}_{n}", held
+        out[label] = _moments_kept(p, search, st, phase, held)
+        if n == 1:
+            fits.append((fit, name, largest_moment(st), len(laws) + 1, search.without(),
+                         phase is not None, []))
+            search.r.set(one.values)
+        fits[-1][-1].append((label, one, arrangement()))
+    return out
+
+
+def _moments_kept(p, search, st, phase, held):
+    """The project with the parameters as they are, ready for the refinement of all the rest."""
     if phase:
         doc = p.updated(search.r)
         names = [f"{phase}:{a.label}.m*" for a in st.atoms if a.magnetic]
@@ -1693,7 +1732,8 @@ def _ranking(fits):
               f"moment {size:.2f}" + (" (relative)" if fit.scale_held else " muB")
               + (f", {domains} equal domains" if domains > 1 else "")
               + f"; {fit.hits} of {fit.starts} starts" + ("" if fit.settled else
-                                                          "; not converged"))
+                                                          "; not converged")
+              + (f"; still {fit.off:.1f} muB from this kind of wave" if fit.off > .1 else ""))
     if any(f[0].scale_held for f in fits):
         print("no nuclear reflection was measured, so the scale is that of the project and the "
               "size of the moments follows from it")
@@ -1706,6 +1746,55 @@ def _ranking(fits):
         if simplest[0].n_moments < min(f[0].n_moments for f in close if f is not simplest):
             print(f"of these, {simplest[1]} fits with the fewest moment parameters "
                   f"({simplest[0].n_moments}): the highest symmetry that fits is the one to take")
+
+
+MANY = 10                    # arrangements that are described one by one
+
+
+def _different(fits, within):
+    """The arrangements that the data allow, each once, and what they have in common."""
+    every = sorted((s for f in fits for s in f[-1] if s[1].off < .1), key=lambda s: s[1].chi2)
+    if not every:
+        return
+    best, limit, kept = every[0][1].chi2, every[0][1].limit(within), []
+    for name, fit, arr in every:
+        if fit.chi2 > limit:
+            break
+        same = next((k for k in kept if arr.likeness(k[2]) > SAME), None)
+        if same:
+            same[3].append(name)
+        else:
+            kept.append((name, fit, arr, []))
+    print(f"different arrangements of the moments with chi^2 within "
+          f"{100 * (limit / best - 1):.2g} % of the best: {len(kept)}")
+    answers.note(arrangements=[{
+        "name": name, "chi2": fit.chi2, "parameters": fit.n_moments, "order": arr.kind(),
+        "same_in": others, "moments": {label: {"rms": rms, "shape": words}
+                                       for label, rms, words in arr.shapes()}}
+        for name, fit, arr, others in kept])
+    for name, fit, arr, others in kept[:MANY]:
+        print(f"  {name}  chi^2 {fit.chi2:.1f} ({100 * (fit.chi2 / best - 1):+.1f} %), "
+              f"{fit.n_moments} parameters; {arr.kind()}"
+              + (f"; the same in {', '.join(others)}" if others else ""))
+        for label, rms, words in arr.shapes():
+            print(f"      {label:6s} {rms:.2f} muB rms; {words}")
+    if len(kept) > MANY:
+        print(f"  and {len(kept) - MANY} more, up to {100 * (kept[-1][1].chi2 / best - 1):+.1f} %: "
+              + ", ".join(k[0] for k in kept[MANY:]))
+    if len(kept) < 2:
+        print("  the search found no other; more starts or --within a larger part may")
+        return
+    print("what they have in common:")
+    kinds = sorted({k[2].kind().split(" along")[0].split(",")[0] for k in kept})
+    print("  the order is " + (kinds[0] if len(kinds) == 1 else "not of one kind: "
+                                + ", ".join(kinds)))
+    sizes = {}
+    for _, _, arr, _ in kept:
+        for label, rms, _ in arr.shapes():
+            sizes.setdefault(label, []).append(rms)
+    print("  rms moments: " + ", ".join(
+        f"{label} {min(v):.2f}" + (f" to {max(v):.2f}" if max(v) - min(v) > .005 else "")
+        for label, v in sizes.items() if len(v) == len(kept)))
 
 
 def _separated(data, laws, fractions, structure, q):
@@ -3123,6 +3212,12 @@ def parser():
     c.add_argument("--solve", type=int, nargs="?", const=8, metavar="STARTS",
                    help="fit the moments of every group to the data of the project from this many "
                    "starts (8), and rank the groups")
+    c.add_argument("--waves", nargs="+", choices=["free", "line", "collinear", "circle",
+                                                  "coplanar", "circle+coplanar"],
+                   help="--solve with moments of these kinds, each in turn: every atom on a line of "
+                   "its own, all on one direction, every atom round a circle, all in one plane")
+    c.add_argument("--within", type=float, metavar="PERCENT", help="--solve: list the different "
+                   "arrangements of the moments whose chi^2 is within this of the best (5)")
     c.add_argument("--single-domain", action="store_true", help="single crystal: without it, "
                    "--seen and --absent look at all domains, and --solve takes equal "
                    "amounts of the domains that the order can form")

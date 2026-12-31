@@ -2,6 +2,11 @@
 
 What a user notices. The numbers before 1.0 may still bring changes of the project file; they are named here.
 
+## 0.83.0
+
+- `magnetic --solve` lists every different arrangement of the moments that fits nearly as well as the best (`--within`), says how the moments move in each, and what all have in common.
+- `magnetic --solve --waves line collinear circle coplanar` fits these kinds of modulated order one after the other. The new restraint `waves` keeps to one in a refinement.
+
 ## 0.82.0
 
 - `integrate` tells a second part of a crystal from a second modulation vector: with b near c times the square root of 3, the spots of a part turned by 60 degrees were taken for

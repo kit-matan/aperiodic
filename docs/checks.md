@@ -38,6 +38,8 @@ make of the cookbook's examples stands in the [manual](manual.md) beside each of
 | Readers of detector images, ten kinds of file: pixels, and where each points in space | dxtbx of DIALS, equal to seven digits; for Bruker's files the hand is SAINT's instead |
 | Bruker frames of oblong Photon detectors; Igor's text files of powder data | the pixel of 0.135 mm that all sizes of the detector have; files as J-PARC writes them |
 | A second part of a crystal or a second vector, where b is near c times the square root of 3 | drawn images: the turn of 60 degrees, one vector and more than 92 % of the spots, with the cell given or not |
+| Different magnetic arrangements that fit the same data | the likeness against moments moved cell by cell under all eight operations of Pnma; a helix found again as the only one from a simulated crystal, and one of several from a weak simulated powder |
+| Moments held to a line, a circle or a plane | the number of parameters left, counted by hand; slopes against differences |
 | Intensities from images of modulated thiourea (Bruker, 787 images) | as measured, equivalent main reflections agree to 7.7 % (in SAINT's files to 21 %); scatter against SAINT's 5 to 17 % for strong ones |
 | Intensities from images of cytidine (Pilatus, 6250 images) | DIALS: strong reflections of the scan that can be compared differ by 1.1 %; R_meas 9.3 % (DIALS 7.8 %); solved and refined from them to R1 0.045 |
 | Share of the second part of two twins, from their images, then refined | 0.209, 0.2061(4) against the published 0.200(10); 0.463, 0.4629(9) against 0.463(3) |

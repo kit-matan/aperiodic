@@ -694,6 +694,11 @@ restraints:
 - `bump` takes atoms that are more than three bonds apart, in the neighbouring molecules too, and keeps them from coming nearer than the sum of
   their van der Waals radii less 0.5 A, or 0.9 A where a hydrogen bond may be. Metals and atoms of different parts are left out. SHELXL has a table
   of its own, so its limits differ a little. Which pairs are watched is settled at the start of a refinement.
+- `waves` holds the moments of magnetic atoms to a kind of order: `{waves: circle, atoms: ["Fe*"]}`. `line`: each atom's modulated moment stays on a line
+  of its own; `circle`: it goes round a circle, with the size constant; `collinear`: the moments of all these atoms have one direction; `coplanar`: they lie
+  in one plane. Several go together: `{waves: [circle, coplanar]}`. Without `atoms` all magnetic atoms are meant. The atoms that symmetry makes of them count
+  too, so a direction across a twofold axis can be impossible. The esd is 0.02 Bohr magnetons. In reckoning the goodness of fit, one restraint counts as many observations
+  as it takes parameters away: a circle takes 2 of the 6 of a wave.
 - `esd` may be a list, one for each group of `atoms`. `{similar_U: pairs, atoms: [[C1, C21], [C2, C22]]}` compares atoms two by two.
 - `chiral` is the volume in A^3 spanned by the vectors from the first atom to the three others, a·(b×c): about 2.5 for the CA of an
   amino acid, with the sign turned when two neighbours change places; 0 keeps an atom in the plane of its neighbours.
@@ -2603,6 +2608,23 @@ aperiodic magnetic job.yaml -k 1 0 0 -k 0 1 0 -k 0 0 1 --atoms U1=U4+
   the space group get no names.
 - The names of magnetic space groups are printed if `spglib` is installed.
 
+### All the arrangements that fit
+
+Data of a modulated order, of a powder above all, often fit several arrangements of the moments. After the ranking `--solve` therefore lists every minimum that its
+starts found with chi^2 within 5 % of the best (`--within 2`: another percentage; never less than three standard deviations), each arrangement once:
+
+```
+aperiodic magnetic job.yaml -k 0 0.31 0 --atoms Fe1=Fe3+ --solve 20 --waves free line circle collinear -o models
+```
+
+- `--waves` fits every group once for each of these kinds of order: `free` (no condition), `line`, `collinear`, `circle`, `coplanar` and `circle+coplanar`, as in the restraint
+  `waves`. The projects written, such as `magnetic_1a_circle.yaml`, contain this restraint. For groups without modulation there is only `free`.
+- Two arrangements are the same if one becomes the other by an operation of the structure before it ordered (another domain), by turning all moments round or
+  by a shift of the phase: neutrons without polarisation cannot tell these apart. With `--single-domain` only the inversion makes them the same.
+- Each comes with the root mean square moment of every atom and how the moment moves: on a line, round a circle or along two half-axes of an ellipse. Directions are parts along
+  a, b and c, the largest 1. At the end stands what all of them have in common: only that is known from these data.
+- Further minima of one group are written as `magnetic_1a_2.yaml` and so on. More starts find more of them; that no other was found proves nothing.
+
 ### Standard names of the representations
 
 The names come from ISO-IR, the tables behind ISODISTORT, which cover every k of all 230 space groups. They may be
@@ -3587,6 +3609,8 @@ Representation analysis: the magnetic groups possible with one or several propag
 | `--seen H,K,L [H,K,L ...]` | magnetic reflections that were seen, in the indices of the nuclear cell: 1/2,0,1. Groups in which one of them is impossible for these atoms are left out |
 | `--absent H,K,L [H,K,L ...]` | magnetic reflections that are missing: does the group explain it? A missing one rules no group out |
 | `--solve [STARTS]` | fit the moments of every group to the data of the project from this many starts (8), and rank the groups |
+| `--waves {free,line,collinear,circle,coplanar,circle+coplanar} [{free,line,collinear,circle,coplanar,circle+coplanar} ...]` | --solve with moments of these kinds, each in turn: every atom on a line of its own, all on one direction, every atom round a circle, all in one plane |
+| `--within PERCENT` | --solve: list the different arrangements of the moments whose chi^2 is within this of the best (5) |
 | `--single-domain` | single crystal: without it, --seen and --absent look at all domains, and --solve takes equal amounts of the domains that the order can form |
 | `--seed SEED` | another number gives other starts |
 | `--phase PHASE` | powder: which phase |

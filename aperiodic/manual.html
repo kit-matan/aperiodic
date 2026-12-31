@@ -134,6 +134,7 @@ th, td { border-bottom: 1px solid var(--line); padding: .35rem .8rem .35rem 0; t
 </ul>
 </li>
 <li><a href="#which-magnetic-structures-are-possible">Which magnetic structures are possible</a><ul>
+<li><a href="#all-the-arrangements-that-fit">All the arrangements that fit</a></li>
 <li><a href="#standard-names-of-the-representations">Standard names of the representations</a></li>
 </ul>
 </li>
@@ -1295,6 +1296,11 @@ restraints:
 <li><code>bump</code> takes atoms that are more than three bonds apart, in the neighbouring molecules too, and keeps them from coming nearer than the sum of
   their van der Waals radii less 0.5 A, or 0.9 A where a hydrogen bond may be. Metals and atoms of different parts are left out. SHELXL has a table
   of its own, so its limits differ a little. Which pairs are watched is settled at the start of a refinement.</li>
+<li><code>waves</code> holds the moments of magnetic atoms to a kind of order: <code>{waves: circle, atoms: ["Fe*"]}</code>. <code>line</code>: each atom's modulated moment stays on a line
+  of its own; <code>circle</code>: it goes round a circle, with the size constant; <code>collinear</code>: the moments of all these atoms have one direction; <code>coplanar</code>: they lie
+  in one plane. Several go together: <code>{waves: [circle, coplanar]}</code>. Without <code>atoms</code> all magnetic atoms are meant. The atoms that symmetry makes of them count
+  too, so a direction across a twofold axis can be impossible. The esd is 0.02 Bohr magnetons. In reckoning the goodness of fit, one restraint counts as many observations
+  as it takes parameters away: a circle takes 2 of the 6 of a wave.</li>
 <li><code>esd</code> may be a list, one for each group of <code>atoms</code>. <code>{similar_U: pairs, atoms: [[C1, C21], [C2, C22]]}</code> compares atoms two by two.</li>
 <li><code>chiral</code> is the volume in A^3 spanned by the vectors from the first atom to the three others, a·(b×c): about 2.5 for the CA of an
   amino acid, with the sign turned when two neighbours change places; 0 keeps an atom in the plane of its neighbours.</li>
@@ -3995,6 +4001,20 @@ aperiodic magnetic job.yaml -k 1 0 0 -k 0 1 0 -k 0 0 1 --atoms U1=U4+
   the space group get no names.</li>
 <li>The names of magnetic space groups are printed if <code>spglib</code> is installed.</li>
 </ul>
+<h3 id="all-the-arrangements-that-fit">All the arrangements that fit</h3>
+<p>Data of a modulated order, of a powder above all, often fit several arrangements of the moments. After the ranking <code>--solve</code> therefore lists every minimum that its
+starts found with chi^2 within 5 % of the best (<code>--within 2</code>: another percentage; never less than three standard deviations), each arrangement once:</p>
+<pre><code>aperiodic magnetic job.yaml -k 0 0.31 0 --atoms Fe1=Fe3+ --solve 20 --waves free line circle collinear -o models
+</code></pre>
+<ul>
+<li><code>--waves</code> fits every group once for each of these kinds of order: <code>free</code> (no condition), <code>line</code>, <code>collinear</code>, <code>circle</code>, <code>coplanar</code> and <code>circle+coplanar</code>, as in the restraint
+  <code>waves</code>. The projects written, such as <code>magnetic_1a_circle.yaml</code>, contain this restraint. For groups without modulation there is only <code>free</code>.</li>
+<li>Two arrangements are the same if one becomes the other by an operation of the structure before it ordered (another domain), by turning all moments round or
+  by a shift of the phase: neutrons without polarisation cannot tell these apart. With <code>--single-domain</code> only the inversion makes them the same.</li>
+<li>Each comes with the root mean square moment of every atom and how the moment moves: on a line, round a circle or along two half-axes of an ellipse. Directions are parts along
+  a, b and c, the largest 1. At the end stands what all of them have in common: only that is known from these data.</li>
+<li>Further minima of one group are written as <code>magnetic_1a_2.yaml</code> and so on. More starts find more of them; that no other was found proves nothing.</li>
+</ul>
 <h3 id="standard-names-of-the-representations">Standard names of the representations</h3>
 <p>The names come from ISO-IR, the tables behind ISODISTORT, which cover every k of all 230 space groups. They may be
 downloaded for nothing, but state no licence, so they are not in this program: get <code>CIR_data.zip</code> from
@@ -5299,6 +5319,14 @@ the company that runs its model: keep data out of the folder that must not leave
 <tr>
 <td><code>--solve [STARTS]</code></td>
 <td>fit the moments of every group to the data of the project from this many starts (8), and rank the groups</td>
+</tr>
+<tr>
+<td><code>--waves {free,line,collinear,circle,coplanar,circle+coplanar} [{free,line,collinear,circle,coplanar,circle+coplanar} ...]</code></td>
+<td>--solve with moments of these kinds, each in turn: every atom on a line of its own, all on one direction, every atom round a circle, all in one plane</td>
+</tr>
+<tr>
+<td><code>--within PERCENT</code></td>
+<td>--solve: list the different arrangements of the moments whose chi^2 is within this of the best (5)</td>
 </tr>
 <tr>
 <td><code>--single-domain</code></td>
