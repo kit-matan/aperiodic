@@ -1168,6 +1168,37 @@ other scattering (hydrogen, container, air) to be measured and subtracted first.
 The scale must be right for this. Occupancies, displacements, absorption and extinction shift it, and amorphous parts are not in it. With several phases the
 whole pattern is given for each cell of one, the largest or `--phase`. Magnetic reflections alone cannot give it unless the moment is known.
 
+### Several models against the same data
+
+```bash
+aperiodic rank models/*.yaml                              # as `magnetic --output models` or `distort` write them
+aperiodic rank a.yaml b.yaml --data 2K.xye 10K.xye 30K.xye -o ranked
+```
+
+`rank` refines each project from its own start, several at a time, and prints one table for all. It writes the refined projects and `ranking.csv` to a folder.
+With `--data` every model is refined against each of the files, one table for each. Powder models of the same files with different `limits` or `exclude` get the range that they have in common, or else
+chi^2 could not be compared; `--own-range` leaves them as they are.
+
+```
+  model              Rwp        S  param.       chi^2  worse by
+  b               0.1146    1.487      18      5303.8       0.0  the best
+  a               0.1357    1.752       9      7389.0       6.1  worse
+  c               0.2734    3.565      15     30519.8     586.9  much worse
+the misfit goes up and down in runs: 2416 points tell as much as 127 independent ones, and a useless parameter takes 41.9 from chi^2
+b fits best for its number of parameters
+  against a, each of its 9 more parameters takes 5.5 times what a useless one would
+  where a is worse than b: 29601.3-30949.4 us (32 %), 47778.5-49917.4 us (30 %)
+```
+
+- **More parameters always fit better.** The question is by how much. With independent points and right errors a useless parameter takes 1 from chi^2 on average. In a profile neighbouring points are
+  wrong together, and S is above 1, so a useless one takes much more: S^2 t, where t is the number of points that say the same thing, found from the misfit itself.
+- **`worse by`** is the difference in Schwarz's criterion chi^2 / (S^2 t) + p ln(n / t), with p parameters and n points. Below 2 the data do not tell the two models apart; 2 to 6 is weak evidence, 6 to 10 is good, and
+  more than 10 is strong (Kass & Raftery 1995). No model needs to be a special case of another.
+- A model that has not converged is shown but never chosen. Combinations of parameters that the data do not determine are not counted, and are named below the table. Values that no atom can have, such as a negative U, are listed below the table: a model that fits best with one is not right yet.
+- **It weighs chance, and nothing else.** Free parameters also take up errors that all models share: a wrong peak shape, an impurity, absorption. So look where the models differ. If one or two short parts of the
+  pattern decide, ask first what else could be there. A model with 1.5 and 4.7 Bohr magnetons on equal atoms is not made right by its chi^2.
+- Crystals need the same list of reflections. Models of different symmetry merge them differently, so give all of them `merge: false` under `data`.
+
 ### A refinement in steps, and from Python
 
 `free: [[..], [..]]` in a project frees parameters stage by stage. When more has to change between the refinements, or the same treatment is
@@ -4301,6 +4332,20 @@ Refine again and again, freeing parameters and changing the project between, as 
 | `steps` | a list of steps, as .yaml or .json |
 | `-o`, `--output OUTPUT` | output name without extension |
 | `--plot` | powder: also draw the last fit (.png) |
+
+### rank
+
+Refine several models against the same data, side by side, and tell which fits best for its number of parameters.
+
+| argument | meaning |
+|---|---|
+| `projects` | two projects or more; they are not changed |
+| `-o`, `--output OUTPUT` | folder for the refined projects and the table (ranked) |
+| `--data FILE [FILE ...]` | refine every model against each of these files in place of its own, one table for each: several temperatures, say |
+| `--own-range` | leave each model its own limits and exclude; otherwise all get the range that they have in common |
+| `--cycles CYCLES` | most cycles of each refinement |
+| `--processes PROCESSES` | how many at a time (as many as there are processors) |
+| `--plot` | write what `refine --plot` writes for each model, not only its project |
 
 ### rmc
 

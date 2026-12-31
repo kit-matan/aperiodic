@@ -58,6 +58,7 @@ from .figure_commands import add as add_plot_command
 from .publish_commands import add as add_publish_command
 from .tables_commands import add as add_tables_command
 from .script_commands import add as add_steps_command
+from .ranking_commands import add as add_rank_command
 from .group_commands import add as add_group_command
 from .phonon_commands import add as add_phonon_command
 from .section_commands import add as add_section_command
@@ -3548,6 +3549,7 @@ def parser():
     add_publish_command(sub)
     add_tables_command(sub)
     add_steps_command(sub)
+    add_rank_command(sub)
     add_rmc_command(sub)
     add_diffuse_commands(sub)
     add_small_angle_commands(sub)

@@ -2,6 +2,11 @@
 
 What a user notices. The numbers before 1.0 may still bring changes of the project file; they are named here.
 
+## 0.88.0
+
+- `rank` refines several models against the same data, side by side, and prints one table: figures, parameters, whether each converged, values that cannot be right. It tells whether a better fit is worth its
+  parameters, counting with misfits that go up and down in runs, and in which parts of the pattern two models differ. `--data` does it for several measurements.
+
 ## 0.87.0
 
 - `difference` in a pattern takes off a second one, measured without magnetic order, and refines the moments alone. The second pattern is moved to the cell of the first; what the nuclear lines still

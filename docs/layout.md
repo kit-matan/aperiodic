@@ -26,6 +26,7 @@
 | `fullprof.py` | .pcr files of crystal and magnetic structures |
 | `peaks.py` | cell and modulation vectors from peak lists, propagation vectors from powder lines |
 | `satellites.py`, `satellite_commands.py` | the propagation vector from the whole powder pattern: `find-k --profile` |
+| `ranking.py`, `ranking_commands.py` | several models against the same data, and which is worth its parameters: `rank` |
 | `difference.py` | the magnetic part of a powder pattern: another one moved and taken off, and the errors that remain |
 | `images.py`, `integrate.py` | detector images; spots, orientation and intensities |
 | `area.py`, `cake.py`, `strain.py` | powders on area detectors: where the detector is; masks, corrections, integration; strain |

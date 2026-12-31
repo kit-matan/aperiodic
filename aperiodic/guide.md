@@ -83,7 +83,7 @@ except what `refine: fix` holds and the occupancies that are exactly 1; `refine:
 - invent data, a wavelength, a cell or coordinates. If they are missing, ask;
 - change measured data, or leave out reflections or ranges because they fit badly. `exclude` is for lines of known origin; name them;
 - report a refinement whose warnings you have not read;
-- choose between space groups or magnetic models by R alone: count parameters, and look at the peaks that differ.
+- choose between space groups or magnetic models by R alone: `rank` counts the parameters, and says where they differ.
 
 ## Where to go from here
 
@@ -94,6 +94,7 @@ except what `refine: fix` holds and the occupancies that are exactly 1; `refine:
 | magnetic peaks | `find-k`, then `magnetic` |
 | magnetic models with equal moments on a site, several propagation vectors | `spin-models` |
 | many temperatures | `series` |
+| several models of one crystal | `rank` |
 | a refinement in steps from a script | `steps`, or `aperiodic.script.Job` in Python |
 | data of neutrons and X-rays together | several `patterns`, or a list under `data` |
 | a solvent without order in the voids | `voids`, then `solvent` |
