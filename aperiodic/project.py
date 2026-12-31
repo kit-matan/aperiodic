@@ -1255,13 +1255,18 @@ def solved_document(doc, structure, fractions=None, phase=None, pairs=()):
     return new
 
 
-def subgroup_document(doc, before, after, supercell, phase=None, vectors=()):
+def subgroup_document(doc, before, after, supercell, phase=None, vectors=(), indices=None):
     """The project with the structure `before` (in the named phase of a powder) replaced by a
     magnetic or distorted one from representation analysis, in a cell with the axes `supercell`
     (rows) of the former; returns it and what was left out. `vectors` are the propagation vectors,
-    which the satellite indices of single-crystal data, if there are any, count."""
+    which the satellite indices of single-crystal data, if there are any, count; or `indices` makes
+    the matrix for the data from the one that they have."""
     r, notes = _rounded, []
-    group, same = after.group, len(after.atoms) == len(before.atoms)
+    group = after.group
+    more = len(after.atoms) - len(before.atoms)
+    same = not more and group.commensurate == before.group.commensurate
+    why = "because there are more independent atoms than before" if more > 0 else \
+        "because the independent atoms are others now"
     names = {b.label: a.label for b, a in zip(before.atoms, after.atoms)}
     volume = abs(np.linalg.det(supercell))
     new = {"cell": r(after.cell.parameters)}
@@ -1269,6 +1274,8 @@ def subgroup_document(doc, before, after, supercell, phase=None, vectors=()):
         new["q"] = [r(q) for q in after.q] if group.d > 1 else r(after.q)
     if group.d > 1:
         new["waves"] = group.waves.tolist()
+    if group.commensurate:
+        new["commensurate"] = {"t0": r(group.t0)[0] if group.d == 1 else r(group.t0)}
     new["symmetry"] = [str(op) if group.modulated else ",".join(
         [*str(op).replace("x1", "x").replace("x2", "y").replace("x3", "z").split(",")[:3],
          *([f"{op.time:+d}"] if after.magnetic else [])]) for op in group.operations]
@@ -1286,7 +1293,7 @@ def subgroup_document(doc, before, after, supercell, phase=None, vectors=()):
             if old.get(key) and same:
                 new[key] = relabelled(old[key], names)
             elif old.get(key):
-                notes.append(f"'{key}', because there are more independent atoms than before")
+                notes.append(f"'{key}', {why}")
         if old.get("tables"):
             notes.append("'tables', whose symmetry codes counted the operations of the other group")
     if phase is not None:
@@ -1296,11 +1303,11 @@ def subgroup_document(doc, before, after, supercell, phase=None, vectors=()):
         for block in doc["phases"]:
             if block["name"] == phase:
                 carry(block, ("riding", "restraints", "rigid", "bonds"))
-                block = {"name": phase, **new, **({"mmax": orders} if group.modulated else {})}
+                block = {"name": phase, **new, **({"mmax": orders} if group.modulated and not group.commensurate else {})}
             phases.append(block)
         for block in doc.get("patterns") or []:
             if block.get("crystal") == phase:
-                data = _subgroup_data({**block, "radiation": "neutron"}, after, supercell, vectors)
+                data = _subgroup_data({**block, "radiation": "neutron"}, after, supercell, vectors, indices)
                 if data is None:
                     notes.append(f"the crystal {block.get('name', '')}: its reflections need other indices")
                     continue
@@ -1330,7 +1337,7 @@ def subgroup_document(doc, before, after, supercell, phase=None, vectors=()):
             new[key] = doc[key]
     if not doc.get("data"):
         return new, notes
-    data = _subgroup_data(doc, after, supercell, vectors)
+    data = _subgroup_data(doc, after, supercell, vectors, indices)
     if not data:
         notes.append("'data' and 'refine': the reflections need other indices"
                      + " or neutrons" * after.magnetic)
@@ -1344,7 +1351,7 @@ def subgroup_document(doc, before, after, supercell, phase=None, vectors=()):
     if volume > 1.5 and settings.pop("twin", None):
         notes.append("'twin', whose laws are for the smaller cell")
     if not same and {"fix", "free", *TIES} & set(doc.get("refine") or {}):
-        notes.append("'fix', 'free', 'links' and 'equations', because there are more independent atoms than before")
+        notes.append(f"'fix', 'free', 'links' and 'equations', {why}")
     if settings:
         new["refine"] = settings
     if "cell_esd" in doc and volume < 1.5:
@@ -1354,7 +1361,7 @@ def subgroup_document(doc, before, after, supercell, phase=None, vectors=()):
 
 def _smaller_scale(settings, volume):
     """The scale and the extinction of a crystal for a cell that is so many times larger."""
-    if volume < 1.5:
+    if 0.9 < volume < 1.1:
         return
     for key, power in ("scale", 1), ("extinction", 2):           # of |F|, of |F|^2
         if settings.get(key) and (key == "scale" or        # the other model has the volume
@@ -1362,7 +1369,7 @@ def _smaller_scale(settings, volume):
             settings[key] = float(settings[key] / volume**power)
 
 
-def _subgroup_data(doc, after, supercell, vectors):
+def _subgroup_data(doc, after, supercell, vectors, indices=None):
     """The data block with the indices of the new cell; None if they are not to be had."""
     data, group = doc["data"], after.group
     kind = str(data.get("format", "shelx"))
@@ -1370,6 +1377,12 @@ def _subgroup_data(doc, after, supercell, vectors):
     if after.magnetic and doc.get("radiation") != "neutron" or kind.endswith("5"):
         return None
     K = np.reshape(vectors, (-1, 3)).astype(float)
+    if indices is not None:
+        T = np.asarray(data.get("transform", np.eye(3)), float)
+        if T.shape != (3 + d, 3) or d > 1:
+            return None
+        T = indices(T)
+        return {**data, "transform": [_rounded(row) for row in T]}
     if group.modulated:
         same = d == 0 or d == len(K) == group.d and np.allclose(group.vectors, K, atol=1e-6)
         return data if same else None

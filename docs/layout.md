@@ -14,6 +14,7 @@
 | `diagnose.py` | what a finished fit tells: held parameters, normal differences, where the misfit lies, Wilson statistics |
 | `equations.py`, `joint.py`, `series.py`, `parametric.py` | equations between parameters; several sets of data; series of measurements; functions fitted to their results |
 | `commensurate.py` | a commensurate structure written as the ordinary one it is |
+| `unfold.py` | a structure in a supercell as a modulated one, and back |
 | `transform.py`, `distortion.py` | other cells, origins and subgroups; distorted structures from a CIF |
 | `lookup.py`, `group_commands.py` | what the tables say about a group: operations, positions, moments, reflection conditions |
 | `tensors.py` | the tensors of physical properties that a group allows |

@@ -22,6 +22,7 @@ make of the cookbook's examples stands in the [manual](manual.md) beside each of
 | Displacement wave, crenel | Bessel functions, sinc |
 | Legendre waves for position and U, 5 superspace groups | plain sum over the commensurate supercell; Jana2020 (CrPO, see below) |
 | Commensurate structures, nuclear, magnetic and crenel, 9 combinations of q and t0 | the plain supercell: intensities, absences, equivalents, distances and map; cctbx for one of them; Jana2020 (see below) |
+| `transform --modulated` and `--supercell` | random structures in 3 to 6 cells, and structures with crenels, waves of moment and occupancy unfolded from superspace: structure factors within 1e-7 of the strongest, the superspace group and q found again; simulated crystal (`hkl` and `hklm`) and powder data give the same R both ways |
 | Crenels and polynomials with two and three vectors, nuclear and magnetic, incommensurate and commensurate, in crystals and powders | their Fourier series; the plain supercell; the crystal atom by atom; finite differences |
 | Crenels tied in t | the tie holds through a refinement in which cell, q and atoms move; Jana's CrPO |
 | Commensurate refinement; twin whose spots are listed one by one | recovery of simulated structures |

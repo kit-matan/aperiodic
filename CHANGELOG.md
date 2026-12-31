@@ -2,6 +2,12 @@
 
 What a user notices. The numbers before 1.0 may still bring changes of the project file; they are named here.
 
+## 0.90.0
+
+- `transform --modulated` writes a structure in a supercell as a modulated one: it finds the basic cell, q, the waves, crenels where atoms are missing, and the operations of superspace that the
+  supercell does not show. Data and powder settings go along, and |F| of both is compared. `transform --supercell` writes a commensurate modulated structure as an ordinary one.
+- A change of the cell that leaves out restraints or ties says so rightly when there are fewer atoms than before.
+
 ## 0.89.0
 
 - `refine` ends with `look at this first:` where something is hardly right: an S far from 1, distances and occupancies that cannot be, correlations in the answer for programs. New among them: several atoms with a

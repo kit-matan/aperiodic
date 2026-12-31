@@ -2916,6 +2916,51 @@ def _explained(args, structure):
     return look
 
 
+def _folded(args, p, doc, phase, axes):
+    """`transform --modulated` and `transform --supercell`."""
+    from . import unfold
+    from .transform import axes_name, symbol
+    if any((args.origin, args.q, args.group, args.standard, args.equivalent is not None,
+            args.subgroups, args.twin)) or args.supercell and (args.axes or args.modulated is not None):
+        raise ValueError("--modulated goes with --axes, --harmonics and --tolerance, and --supercell with "
+                         "none of them; run `transform` again for the rest")
+    before = next(ph for ph in p.phases if ph.name == phase).structure if phase else p.structure
+    notes, group = [], before.group
+    if args.supercell:
+        new, after, left = unfold.folded(doc, before, phase)
+        away = unfold.difference(after, before, np.linalg.inv(group.supercell).T)
+        print("the supercell " + "; ".join(" ".join(str(v) for v in row) for row in group.supercell)
+              + " (rows, by the basic cell)")
+    else:
+        q = _fractions(args.modulated, "--modulated", (3,)) if args.modulated else None
+        found = unfold.modulated(before, axes, q, args.harmonics, args.tolerance)
+        new, left = unfold.document(doc, before, found, phase)
+        after, notes = found.structure, found.notes
+        away = unfold.difference(before, after, found.axes)
+        print(f"the basic cell {axes_name(found.axes)}, of which the present one holds "
+              f"{after.group.period}")
+        print("q " + " ".join(f"{v:.5g}" for v in after.group.q) + f", t0 {after.group.t0:.5g}; "
+              f"displacements up to {found.away:.3g} A")
+    print("cell " + " ".join(f"{v:.5g}" for v in after.cell.parameters))
+    name, number_ = symbol(after.group.operations)
+    print(f"{name} (No. {number_}), {len(after.group)} operations"
+          + (", of superspace" if after.group.modulated else "")
+          + f"; {len(after.atoms)} independent atoms, before {len(before.atoms)}")
+    if after.group.modulated:
+        for op in after.group.operations[1:]:
+            print(f"  {op}")
+    print(f"|F| {'is the same, within' if away < 1e-4 else 'differs by up to'} {max(away, 1e-15):.0e} of "
+          "the strongest")
+    answers.note(q=after.group.q.tolist() if after.group.modulated else None, difference=away,
+                 atoms=len(after.atoms))
+    for note in notes + [f"left out: {what}" for what in left]:
+        print(f"  {note}")
+    out = Path(args.output or Path(args.project).with_suffix("").as_posix()
+               + ("_supercell.yaml" if args.supercell else "_modulated.yaml"))
+    beside(p, new, out)
+    return 0
+
+
 def transform(args):
     """The same crystal in other axes, or a subgroup of its symmetry."""
     from .transform import (Subgroups, axes_name, difference, lost_domains, parse_axes, plain,
@@ -2930,6 +2975,8 @@ def transform(args):
         doc = block = p.doc
     d = len(np.atleast_2d(block["q"])) if block.get("q") is not None else 0
     axes = parse_axes(args.axes) if args.axes else None
+    if args.modulated is not None or args.supercell:
+        return _folded(args, p, doc, phase, axes)
     origin = _fractions(args.origin, "--origin", (3, 3 + d) if d else (3,)) if args.origin \
         else None
     q = np.reshape(_fractions(args.q, "--q", (3 * d,)), (d, 3)) if args.q and d else args.q
@@ -3657,6 +3704,15 @@ def parser():
     c.add_argument("--pattern", help="which pattern of that project")
     c.add_argument("--twin", action="store_true", help="single crystal: with the lost point "
                    "operations as twin laws, all domains equal")
+    c.add_argument("--modulated", nargs="?", const="", metavar="Q", help="write a superstructure as a "
+                   "modulated one, with this q in the basic cell that --axes gives, 0,1/3,0; "
+                   "without them the strongest q and the shortest axes that fit")
+    c.add_argument("--harmonics", type=int, metavar="N", help="with --modulated: no waves above "
+                   "this order; the structure is then only nearly the same")
+    c.add_argument("--tolerance", type=float, default=0.01, metavar="A", help="with --modulated: "
+                   "operations of superspace that hold within this distance are symmetry (0.01 A)")
+    c.add_argument("--supercell", action="store_true", help="the other way: write a commensurate "
+                   "modulated structure as an ordinary one in its supercell")
     c.add_argument("--phase", help="powder: which phase")
     c.add_argument("-o", "--output", help="the new project; its data are written beside it")
     c.set_defaults(run=transform)

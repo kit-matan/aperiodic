@@ -93,6 +93,7 @@ except what `refine: fix` holds and the occupancies that are exactly 1; `refine:
 | no structure | `solve` with `--contents "C6 H6 O"`, or `--elements C O` if the formula is not known |
 | magnetic peaks | `find-k`, then `magnetic` |
 | magnetic models with equal moments on a site, several propagation vectors | `spin-models` |
+| a superstructure with too many parameters | `transform --modulated`; `transform --supercell` goes back |
 | many temperatures | `series` |
 | several models of one crystal | `rank` |
 | a refinement in steps from a script | `steps`, or `aperiodic.script.Job` in Python |

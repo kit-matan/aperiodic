@@ -164,6 +164,7 @@ th, td { border-bottom: 1px solid var(--line); padding: .35rem .8rem .35rem 0; t
 <li><a href="#planes-slabs-and-chains-layer-and-rod-groups">Planes, slabs and chains: layer and rod groups</a></li>
 <li><a href="#vibrations-infrared-raman-neutrons">Vibrations: infrared, Raman, neutrons</a></li>
 <li><a href="#are-two-structures-the-same">Are two structures the same?</a></li>
+<li><a href="#a-superstructure-as-a-modulated-structure">A superstructure as a modulated structure</a></li>
 <li><a href="#subgroups-that-explain-a-pattern">Subgroups that explain a pattern</a></li>
 <li><a href="#a-symmetry-that-was-overlooked">A symmetry that was overlooked</a></li>
 </ul>
@@ -1035,7 +1036,9 @@ other data; powder patterns of different radiation stand in one powder project i
   reflection, and absences, equivalents, constraints, distances and maps are those of the ordinary supercell.
   With several vectors <code>t0</code> has one number for each.
   <code>supercell</code> gives its axes as rows; without it the smallest is taken. In a powder it belongs to the
-  phase, which then has all its satellites, and q stays as it is.</li>
+  phase, which then has all its satellites, and q stays as it is. <code>aperiodic transform --modulated</code> writes a
+  superstructure in this way, and <code>--supercell</code> a commensurate structure as an ordinary one, see <em>A superstructure as a
+  modulated structure</em>.</li>
 </ul>
 <h3 id="extinction-and-weights">Extinction and weights</h3>
 <p><code>refine: extinction</code> is SHELXL's x, or with one of the models of Becker and Coppens a g:</p>
@@ -4668,6 +4671,28 @@ aperiodic compare srtio3.cif batio3.cif --replace Ba=Sr       # of the same type
 <li>Different elements may stand for each other if their numbers agree, by themselves or as <code>--replace</code> says. The primitive cells must hold
   the same number of atoms: a superstructure is compared with its parent by <code>aperiodic modes</code>.</li>
 <li><code>--lattice 0.2</code> allows lattices that are less alike: the lengths of the primitive cells may differ by this part after both have the same volume.</li>
+</ul>
+<h3 id="a-superstructure-as-a-modulated-structure">A superstructure as a modulated structure</h3>
+<p>A structure solved in a supercell often needs far fewer parameters as a modulated one, because the superspace group ties together
+atoms that no operation of the supercell does. <code>--modulated</code> writes it so, and <code>--supercell</code> goes the other way:</p>
+<pre><code>aperiodic transform job.yaml --modulated                        # the strongest q, the shortest axes that fit
+aperiodic transform job.yaml --modulated 0,2/5,0 --axes a,b/5,c # this q, by this basic cell
+aperiodic transform job.yaml --modulated --harmonics 1 --tolerance 0.05
+aperiodic transform job_modulated.yaml --supercell              # an ordinary structure again
+</code></pre>
+<ul>
+<li>The atoms that nearly repeat with the basic cell become one atom with waves through all their positions, U, occupancies and moments. An atom that some
+  of the cells lack gets a crenel; its edges are only known to lie between two cells. Without <code>--harmonics</code> the structure stays the same,
+  and the command calculates |F| of both and says how far they agree.</li>
+<li>It then looks for operations of superspace that the supercell does not show. <code>--tolerance</code> says how far, in A, the atoms may be from them; after a refinement take something like
+  the esds of the positions, 0.01 to 0.1. The atoms are averaged over what is found, so |F| changes a little. Compare the refinements of both: if the waves tell all, the R factors
+  are hardly higher with many parameters fewer. <code>aperiodic rank</code> puts them side by side.</li>
+<li>U that differ from cell to cell by less than a fifth of the tolerance (in A^2) are averaged. If they differ by more they get waves, which <code>--harmonics</code> or a larger tolerance avoids.</li>
+<li>The project has <code>commensurate: {t0: ...}</code>. For a structure that is in truth incommensurate take this line out, give the measured q, and give the data their
+  satellite indices. The indices of single-crystal data go on through <code>transform</code> in the block <code>data</code>; a powder pattern needs nothing, and where the positions
+  are refined the waves of displacement join them.</li>
+<li>Restraints, riding atoms, twin laws, and what <code>refine</code> says of single atoms are not carried over; the command names what it left out.</li>
+<li>Only one q is possible. If none tells the basic cells apart, choose a larger basic cell, for example <code>--axes a,b/2,c</code> in place of <code>a/2,b/2,c</code>.</li>
 </ul>
 <h3 id="subgroups-that-explain-a-pattern">Subgroups that explain a pattern</h3>
 <p>Lines that the space group of a model forbids can mean a lower symmetry with the same cell. <code>--subgroups --lines</code> counts, for every subgroup, how many of the lines
@@ -8831,6 +8856,22 @@ the company that runs its model: keep data out of the folder that must not leave
 <tr>
 <td><code>--twin</code></td>
 <td>single crystal: with the lost point operations as twin laws, all domains equal</td>
+</tr>
+<tr>
+<td><code>--modulated [Q]</code></td>
+<td>write a superstructure as a modulated one, with this q in the basic cell that --axes gives, 0,1/3,0; without them the strongest q and the shortest axes that fit</td>
+</tr>
+<tr>
+<td><code>--harmonics N</code></td>
+<td>with --modulated: no waves above this order; the structure is then only nearly the same</td>
+</tr>
+<tr>
+<td><code>--tolerance A</code></td>
+<td>with --modulated: operations of superspace that hold within this distance are symmetry (0.01 A)</td>
+</tr>
+<tr>
+<td><code>--supercell</code></td>
+<td>the other way: write a commensurate modulated structure as an ordinary one in its supercell</td>
 </tr>
 <tr>
 <td><code>--phase PHASE</code></td>

@@ -436,7 +436,9 @@ other data; powder patterns of different radiation stand in one powder project i
   reflection, and absences, equivalents, constraints, distances and maps are those of the ordinary supercell.
   With several vectors `t0` has one number for each.
   `supercell` gives its axes as rows; without it the smallest is taken. In a powder it belongs to the
-  phase, which then has all its satellites, and q stays as it is.
+  phase, which then has all its satellites, and q stays as it is. `aperiodic transform --modulated` writes a
+  superstructure in this way, and `--supercell` a commensurate structure as an ordinary one, see *A superstructure as a
+  modulated structure*.
 
 ### Extinction and weights
 
@@ -3336,6 +3338,31 @@ aperiodic compare srtio3.cif batio3.cif --replace Ba=Sr       # of the same type
   the same number of atoms: a superstructure is compared with its parent by `aperiodic modes`.
 - `--lattice 0.2` allows lattices that are less alike: the lengths of the primitive cells may differ by this part after both have the same volume.
 
+### A superstructure as a modulated structure
+
+A structure solved in a supercell often needs far fewer parameters as a modulated one, because the superspace group ties together
+atoms that no operation of the supercell does. `--modulated` writes it so, and `--supercell` goes the other way:
+
+```
+aperiodic transform job.yaml --modulated                        # the strongest q, the shortest axes that fit
+aperiodic transform job.yaml --modulated 0,2/5,0 --axes a,b/5,c # this q, by this basic cell
+aperiodic transform job.yaml --modulated --harmonics 1 --tolerance 0.05
+aperiodic transform job_modulated.yaml --supercell              # an ordinary structure again
+```
+
+- The atoms that nearly repeat with the basic cell become one atom with waves through all their positions, U, occupancies and moments. An atom that some
+  of the cells lack gets a crenel; its edges are only known to lie between two cells. Without `--harmonics` the structure stays the same,
+  and the command calculates |F| of both and says how far they agree.
+- It then looks for operations of superspace that the supercell does not show. `--tolerance` says how far, in A, the atoms may be from them; after a refinement take something like
+  the esds of the positions, 0.01 to 0.1. The atoms are averaged over what is found, so |F| changes a little. Compare the refinements of both: if the waves tell all, the R factors
+  are hardly higher with many parameters fewer. `aperiodic rank` puts them side by side.
+- U that differ from cell to cell by less than a fifth of the tolerance (in A^2) are averaged. If they differ by more they get waves, which `--harmonics` or a larger tolerance avoids.
+- The project has `commensurate: {t0: ...}`. For a structure that is in truth incommensurate take this line out, give the measured q, and give the data their
+  satellite indices. The indices of single-crystal data go on through `transform` in the block `data`; a powder pattern needs nothing, and where the positions
+  are refined the waves of displacement join them.
+- Restraints, riding atoms, twin laws, and what `refine` says of single atoms are not carried over; the command names what it left out.
+- Only one q is possible. If none tells the basic cells apart, choose a larger basic cell, for example `--axes a,b/2,c` in place of `a/2,b/2,c`.
+
 ### Subgroups that explain a pattern
 
 Lines that the space group of a model forbids can mean a lower symmetry with the same cell. `--subgroups --lines` counts, for every subgroup, how many of the lines
@@ -4854,6 +4881,10 @@ The same crystal in another cell, origin or modulation vector, and the subgroups
 | `--lines PROJECT` | with --subgroups: how many lines of a powder pattern each explains; the project is one after `lines` |
 | `--pattern PATTERN` | which pattern of that project |
 | `--twin` | single crystal: with the lost point operations as twin laws, all domains equal |
+| `--modulated [Q]` | write a superstructure as a modulated one, with this q in the basic cell that --axes gives, 0,1/3,0; without them the strongest q and the shortest axes that fit |
+| `--harmonics N` | with --modulated: no waves above this order; the structure is then only nearly the same |
+| `--tolerance A` | with --modulated: operations of superspace that hold within this distance are symmetry (0.01 A) |
+| `--supercell` | the other way: write a commensurate modulated structure as an ordinary one in its supercell |
 | `--phase PHASE` | powder: which phase |
 | `-o`, `--output OUTPUT` | the new project; its data are written beside it |
 

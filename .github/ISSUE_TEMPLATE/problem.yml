@@ -8,7 +8,7 @@ body:
     attributes: {label: "What came out, and what did you expect?", description: "If another program or a paper gives a different number, say which one and how much it differs."}
     validations: {required: true}
   - type: input
-    attributes: {label: Version, description: The line that `aperiodic --version` prints, placeholder: "aperiodic 0.89.0, with the compiled loops"}
+    attributes: {label: Version, description: The line that `aperiodic --version` prints, placeholder: "aperiodic 0.90.0, with the compiled loops"}
     validations: {required: true}
   - type: input
     attributes: {label: System, placeholder: "macOS 15, Python 3.13"}

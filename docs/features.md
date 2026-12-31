@@ -3,7 +3,7 @@
 The [manual](manual.md) tells how, and [this page](checks.md) how each part was checked.
 
 - **Crystals**: every space group and superspace groups with up to three modulation vectors and time reversal; waves of position,
-  U, occupancy and moment, crenels, sawtooth and Legendre waves; commensurate and composite crystals; twins, HKLF 5 data, extinction,
+  U, occupancy and moment, crenels, sawtooth and Legendre waves; commensurate and composite crystals; a supercell written as a modulated structure and back; twins, HKLF 5 data, extinction,
   anharmonic displacements, multipoles for charge densities, in modulated structures too; X-rays, neutrons and electrons;
   X-ray and neutron data together for one structure; isotopes, and nuclei that absorb neutrons, with resonances that go with the wavelength.
   Everything is refined that the project does not hold, except the occupancies of full sites.
