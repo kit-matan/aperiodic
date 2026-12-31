@@ -438,6 +438,10 @@ G(r) made from measured data by `total-scattering`, on an absolute scale:
 | SrTiO3 at 5 K, F(Q) of ISIS: correlation with the published G(r); density (atoms/A^3) | 1; 0.08450 | 0.99996; 0.08450 |
 | GaPO4, S(Q) of ISIS: correlation with the published G(r) | 1 | 1.0000 |
 
+What `refine` says at its end: counts drawn with mu R = 0.8 and refined without give three negative U and the sentence on absorption, and none of it with the right mu R; the mu R that goes with a shift of all U
+(Hewat 1979) agrees within 3 % with a cylinder integrated point by point; lines of a second phase drawn broader or sharper than in the model are named, and with the right width they are not. mu R from
+mass and can: vanadium by hand from its cross-sections, 1 %.
+
 Checks of a fit by `fit-check`:
 
 | Check | Should be | Aperiodic |

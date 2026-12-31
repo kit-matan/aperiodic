@@ -2,6 +2,12 @@
 
 What a user notices. The numbers before 1.0 may still bring changes of the project file; they are named here.
 
+## 0.89.0
+
+- `refine` ends with `look at this first:` where something is hardly right: an S far from 1, distances and occupancies that cannot be, correlations in the answer for programs. New among them: several atoms with a
+  negative U together, with what may be behind it for these data, and a phase whose lines are broader or sharper than in the model while its widths are held.
+- `absorption` takes `--mass`, `--height` and `--radius` of a powder in its can in place of a packing that has to be guessed, so that `muR` can be calculated and held.
+
 ## 0.88.0
 
 - `rank` refines several models against the same data, side by side, and prints one table: figures, parameters, whether each converged, values that cannot be right. It tells whether a better fit is worth its

@@ -1111,6 +1111,14 @@ puts patterns together that cover different ranges.
 
 ### What is wrong with a fit
 
+A refinement ends with `look at this first:` if something in it is hardly right, and is silent otherwise. Among others it names
+
+- **several atoms with a negative U together.** Then it is not the atoms, but something that makes all intensities fall off with the angle more slowly than calculated: absorption that is left out, a background that is too low at
+  high angles. For a cylinder without `muR` it says which mu R would do it (Hewat 1979); calculate the true one with [`absorption`](#which-wavelength-absorption-and-dispersion);
+- **a phase whose lines are broader or sharper than in the model**, if `X` and `Y` of the phase are held and one of them would lower Rwp by more than chance and by more than 0.5 % of itself. An impurity with the widths of the
+  main phase is the usual case: free `CuO:Y`, say, or give it a `profile` of its own;
+- an S above 3 or below 0.7, distances that are too short, occupancies above 1, moments that no ion has.
+
 `aperiodic fit-check job.yaml` refines a project, of powders or of a crystal, and looks at what is
 left. Nothing but a drawing, `job_check.png`, is written.
 
@@ -2870,6 +2878,15 @@ aperiodic absorption job.yaml --neutrons --range 0.5 5                # over wav
 For X-rays it lists f' and f'' of the elements, their part in the absorption, how thick a sample may be, and the absorption edges.
 Put `radius` times the attenuation, the mu R that is printed, into a powder project as `muR`. For neutrons it gives the scattering lengths, and what is absorbed and
 what is scattered out of the beam; near a resonance, as of Cd or Gd, these go with the wavelength.
+
+Weigh the powder and measure how high it stands in the can, and no packing has to be guessed:
+
+```bash
+aperiodic absorption job.yaml --mass 4.8 --height 45 --radius 4.6     # g and mm; the inner radius, not the diameter
+```
+
+It says how much of the crystal's density this is; more than all of it is refused. For time of flight it calculates at 1 A, as `muR` is meant there. The wall of the can is not included.
+Hold this `muR`: a refined one does nearly the same to a pattern as the U of all atoms together, so that neither can be believed.
 
 Two atoms such as Fe and Co, or two that share a site, are told apart best just below the edge of one of them, where its f' is lowest. The f' and f'' are those of
 free atoms (D. T. Cromer & D. A. Liberman). Within some 50 eV of an edge they depend on the neighbours of the atom and on its charge, and have to be measured: give them
@@ -4693,7 +4710,9 @@ How strongly a substance absorbs X-rays or neutrons, the dispersion corrections 
 | `--range FROM TO` | a table and a drawing over these energies in keV, for neutrons over wavelengths in A |
 | `--neutrons` | in place of X-rays |
 | `--packing PART` | of the volume that the powder fills, about 0.6 (1) |
-| `--radius RADIUS` | of a capillary, mm |
+| `--radius RADIUS` | of a capillary or can inside, mm |
+| `--mass G` | of the powder in a can, g: with --height and --radius in place of --packing |
+| `--height MM` | to which the powder fills the can, mm |
 | `--thickness THICKNESS` | of a plate, mm |
 | `-o`, `--output OUTPUT` | start of the names of the table and the drawing |
 

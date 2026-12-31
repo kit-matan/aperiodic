@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import answers
 from .beside import powders
 from .neutrons import THERMAL, _tables, atomic_weight, incoherent, nuclide, scattering_length
 from .scaling import attenuation_table
@@ -121,18 +122,39 @@ def sample(args):
 
 def _thickness(args, s, mass):
     """What a mass attenuation in cm2/g means for the sample at hand."""
-    if s.density is None:
+    if args.filled is None:
         return [f"  {mass:.4g} cm2/g; with --density also what it does to a sample"]
-    mu = mass * s.density * args.packing / 10                                   # 1/mm
+    mu = mass * args.filled / 10                                                # 1/mm
     out = [f"  attenuation {10 * mu:.4g} 1/cm ({mass:.4g} cm2/g): a part 1/e is left after "
            f"{_length(1 / mu)}"]
     if args.radius:
         out.append(f"  capillary of radius {args.radius:g} mm: mu R = {mu * args.radius:.3g}, "
                    f"{100 * math.exp(-2 * mu * args.radius):.3g} % pass through its middle")
+        answers.note(muR=mu * args.radius)
     if args.thickness:
         out.append(f"  plate of {args.thickness:g} mm: mu t = {mu * args.thickness:.3g}, "
                    f"{100 * math.exp(-mu * args.thickness):.3g} % pass")
     return out
+
+
+def _filled(args, s):
+    """The density in g/cm^3 of what the beam meets: from what was weighed, or how much is filled."""
+    if args.mass is None:
+        if args.height is not None:
+            raise ValueError("--height goes with --mass and --radius")
+        return None if s.density is None else s.density * args.packing
+    if args.height is None or args.radius is None:
+        raise ValueError("--mass needs --height and --radius too: g, and mm")
+    if args.packing != 1:
+        raise ValueError("--packing follows from --mass, --height and --radius: leave it out")
+    if min(args.mass, args.height, args.radius) <= 0:
+        raise ValueError("--mass, --height and --radius are above nothing")
+    filled = args.mass / (math.pi * args.radius**2 * args.height / 1000)
+    if s.density is not None and filled > 1.02 * s.density:
+        raise ValueError(f"{args.mass:g} g in this can would be {filled:.3g} g/cm^3, more than the "
+                         f"{s.density:.3g} of the crystal: --mass is in g, --height and --radius (not the "
+                         "diameter) in mm")
+    return filled
 
 
 def _length(mm):
@@ -149,11 +171,18 @@ def absorption(args):
         raise ValueError("wavelengths and energies are above nothing, and a range goes upwards")
     if not waves and own and not args.range:
         waves = [own]
+    elif not waves and neutrons and own is None and args.sample.endswith((".yaml", ".yml")) \
+            and not args.range:
+        waves = [1.0]
+        print("time of flight: `muR` of a project is that at 1 A")
     if not waves and not args.range:
         raise ValueError("give --wavelength (A), --energy (keV; meV for neutrons) or --range")
+    args.filled = _filled(args, s)
     print(" ".join(f"{k}{round(n, 3):g}" for k, n in s.atoms.items()) + (
         "" if s.density is None else f": {s.density:.4g} g/cm^3"
-        + (f", {args.packing:g} of it filled" if args.packing < 1 else "")))
+        + (f", {args.packing:g} of it filled" if args.packing < 1 else ""))
+        + ("" if args.mass is None else f"; as filled {args.filled:.4g} g/cm^3"
+           + ("" if s.density is None else f", {100 * args.filled / s.density:.0f} % of the crystal")))
     for w in waves:
         (_at_neutrons if neutrons else _at_xrays)(args, s, w)
     if not neutrons:
@@ -219,8 +248,8 @@ def _range(args, s, neutrons):
         curves = s.xrays(x)
         extra = {k: dispersion(nuclide(k)[0], x) for k in s.atoms}
         head = "energy (keV)  wavelength (A)"
-    per = s.density * args.packing if s.density else 1
-    unit = "1/cm" if s.density else "cm2/g"
+    per = args.filled or 1
+    unit = "1/cm" if args.filled else "cm2/g"
     curves = {k: per * v * np.ones(len(x)) for k, v in curves.items()}
     total = sum(curves.values())
     columns = [x, *([] if neutrons else [KEV / x]), total]
@@ -249,7 +278,10 @@ def add(sub):
     c.add_argument("--neutrons", action="store_true", help="in place of X-rays")
     c.add_argument("--packing", type=float, default=1, metavar="PART", help="of the volume that "
                    "the powder fills, about 0.6 (1)")
-    c.add_argument("--radius", type=float, help="of a capillary, mm")
+    c.add_argument("--radius", type=float, help="of a capillary or can inside, mm")
+    c.add_argument("--mass", type=float, metavar="G", help="of the powder in a can, g: with --height "
+                   "and --radius in place of --packing")
+    c.add_argument("--height", type=float, metavar="MM", help="to which the powder fills the can, mm")
     c.add_argument("--thickness", type=float, help="of a plate, mm")
     c.add_argument("-o", "--output", help="start of the names of the table and the drawing")
     c.set_defaults(run=absorption)

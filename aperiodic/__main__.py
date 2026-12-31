@@ -248,13 +248,13 @@ def refine_powder(args, p):
     show_patterns(r, res.patterns)
     show_values(res, r.ridden())
     note_patterns(r, res.patterns)
-    note_fit(r, res, {ph.name: ph.structure for ph in r.phases if not ph.lebail})
     for ph in r.phases:
         if not ph.lebail and not ph.stacked:
             show_charges(ph.structure)
         if ph.texture is not None:
             J, esd = r.texture_index(ph)
             print(f"{ph.name}: texture index J {number(J, esd) if esd else f'{J:.3f}'}")
+    note_fit(r, res, {ph.name: ph.structure for ph in r.phases if not ph.lebail})
     print("wrote " + ", ".join(write_powder(p, r, res, output_name(args), args.plot)))
     return 0 if res.converged else 1
 
@@ -1332,15 +1332,22 @@ def note_patterns(r, statistics):
 
 
 def note_fit(r, res, structures):
-    """The result of a refinement for a program, with what to look at first."""
+    """What to look at first in a refinement, and its result for a program."""
     if not answers.wanted():
+        said = "the data do not determine", "the refinement has not converged"  # and `ended at its bound`
+        doubts = [d for d in review.doubts_after(res, structures, r=r)
+                  if not d.startswith(said) and "ended at its bound" not in d]
+        if doubts:
+            print("look at this first:")
+        for d in doubts:
+            print(f"  - {d}")
         return
     answers.note(converged=res.converged, cycles=res.cycles, **{
         k: getattr(res, k) for k in ("R1", "wR2", "Rwp", "Rp", "Rexp", "n_observed")
         if hasattr(res, k)}, S=res.goof, n_data=res.n_data, n_parameters=res.n_parameters,
         largest_shift_over_esd=res.max_shift, parameters=review.parameters(r, res),
         at_bounds=res.at_bounds, undetermined=res.singular)
-    answers.warn(*review.doubts_after(res, structures, review.hang_together(r)))
+    answers.warn(*review.doubts_after(res, structures, review.hang_together(r), r))
 
 
 def simple(z):

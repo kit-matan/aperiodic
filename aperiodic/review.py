@@ -4,6 +4,7 @@ from __future__ import annotations
 import numpy as np
 
 from .compare import correlations, strongest
+from .diagnose import impacts
 from .export import contents
 from .geometry import Geometry, element, translations
 from .moments import largest_moment
@@ -14,6 +15,7 @@ from .wyckoff import wyckoff_letters
 DALTON = 1.66053907                       # g/cm^3 of one atomic mass unit in A^3
 TOO_NEAR = 0.6                            # of the sum of the covalent radii
 MOST_ATOMS = 4000                         # in the cell, for the search of short distances
+WIDER = 0.005                             # part of Rwp that the right width of a phase must save
 FREE_ION = 10.7                           # muB: the largest moment of any ion, Dy3+ and Ho3+
 
 
@@ -175,10 +177,85 @@ def hang_together(r, least=0.95):
     return strongest(names, matrix, least, 10)
 
 
-def doubts_after(result, structures, pairs=()):
+def low_together(result, structures):
+    """{phase: (labels of the atoms whose U is below zero, how much U all atoms lack)}, where that is
+    so for two atoms or more: then it is hardly the atoms."""
+    out = {}
+    for name, st in structures.items():
+        if hasattr(st, "steps"):
+            continue
+        U = {a.label: _tensor(st, a) for a in st.atoms if a.element not in ("H", "D")}
+        mean = {k: np.trace(v) / 3 for k, v in U.items()}
+        low = [k for k, v in U.items() if mean[k] < -1e-9 or np.linalg.eigvalsh(v).min() < -1e-9
+               and mean[k] < 0.002]
+        if len(low) > 1 and 3 * len(low) >= len(U):
+            out[name] = low, -min(mean.values())
+    return out
+
+
+def absorption_for(lack, wavelength):
+    """The mu R of a cylinder that makes all U too small by `lack` when it is left out: after Hewat
+    (Acta Cryst. A35, 248 (1979)) its transmission grows as exp((0.0368 mu R + 0.375 (mu R)^2)
+    sin^2 theta)."""
+    slope = 16 * np.pi**2 * lack / wavelength**2
+    return (np.sqrt(0.0368**2 + 1.5 * slope) - 0.0368) / 0.75
+
+
+def _why_low(r, result, labels, lack):
+    """What makes U of many atoms negative, for the data at hand."""
+    told = f"{', '.join(labels[:6])}{' and others' if len(labels) > 6 else ''} have a negative U " \
+           "together, so this is hardly the atoms. "
+    for i, pat in enumerate(getattr(r, "patterns", ())):
+        if not hasattr(pat, "muR"):
+            continue
+        name = r._prefix(i) + "muR"
+        if result.esds.get(name, 0) > 0:
+            return told + (f"{name} is free, and does nearly the same as all U: calculate it with "
+                           "`absorption --mass --height --radius` and hold it")
+        if not getattr(pat, "plate", None) and not pat.muR:
+            wave = getattr(pat, "wavelength", None)
+            size = 0 if wave is None or lack <= 0 else absorption_for(lack, np.atleast_1d(wave)[0])
+            return told + ("No absorption is corrected (muR 0): `absorption --mass --height --radius` "
+                           "calculates it" + (f"; mu R of {size:.2g} or more would do this"
+                                              if 0 < size < 2 else ""))
+    return told + ("Look at what weakens all intensities with the angle alike: absorption, the "
+                   "background at high angles, " + ("the size of the beam on the sample"
+                                                    if hasattr(r, "patterns") else "extinction"))
+
+
+def wrong_widths(r, result):
+    """[(phase, name of the parameter, its shift, Rwp now, Rwp then)] of phases whose lines have a width
+    that the data do not have, while nothing about it is refined."""
+    if not hasattr(r, "patterns") or not result.converged:
+        return []
+    wanted = {f"{r._prefix(i)}{ph.name}:{k}" for i, pat in enumerate(r.patterns)
+              if hasattr(pat, "phases") for ph in r.phases_in(pat) for k in "XY"}
+    wanted -= {n for n, e in result.esds.items() if e > 0}
+    if not wanted:
+        return []
+    try:
+        found = impacts(r, wanted.__contains__)[0]
+    except (ValueError, np.linalg.LinAlgError):
+        return []
+    from .ranking import runs
+    edges, i0 = [], 0
+    for pat in r.patterns:
+        edges.append((i0, i0 + len(pat.x)))
+        i0 += len(pat.x)
+    t = runs(np.sqrt(r._weights(r.yc)) * (r.y - r.yc), edges)
+    out, seen = [], set()
+    for v in found:
+        phase = v.name.rpartition(":")[0]
+        if phase not in seen and v.gain > 10 * t and v.wR < (1 - WIDER) * result.Rwp:
+            out.append((phase, v.name, v.shift, result.Rwp, v.wR))
+        seen.add(phase)
+    return out
+
+
+def doubts_after(result, structures, pairs=(), r=None):
     """Sentences on what to look at before a refinement is believed; `structures` is {name: the
-    structure}."""
-    out = []
+    structure}, `r` the refinement."""
+    out, low = [], low_together(result, structures) if r is not None else {}
     if not result.converged:
         out.append("the refinement has not converged: its values and esds mean nothing yet. Go on "
                    "from the _refined.yaml that it wrote, or refine fewer parameters")
@@ -198,6 +275,15 @@ def doubts_after(result, structures, pairs=()):
     elif result.goof > 3:
         out.append(f"S is {result.goof:.2f}: the model does not explain the data within their "
                    "errors, and the esds are too small. `fit-check` shows where the fit is bad")
+    for phase, name, shift, now, then in (
+            [] if r is None or low else wrong_widths(r, result)):       # one cause at a time
+        out.append(f"the lines of {phase} are {'broader' if shift > 0 else 'sharper'} than in the model: "
+                   f"with {name} free, Rwp would go from {now:.4f} to about {then:.4f}")
     for name, st in structures.items():
-        out += doubts_of(st, name if len(structures) > 1 else "")
+        where = f"{name}: " if len(structures) > 1 else ""
+        own = doubts_of(st, name if where else "")
+        if name in low:
+            own = [d for d in own if "has a negative U" not in d]
+            own.append(where + _why_low(r, result, *low[name]))
+        out += own
     return out
