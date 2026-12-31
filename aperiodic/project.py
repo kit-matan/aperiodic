@@ -52,7 +52,7 @@ COMMON = OF_SET - {"scale", "extinction", "twin", "batches", "half_wave", "third
 TIES = {"links", "equations", "parameters", "bounds"}
 REFINE = {"scale", "extinction", "extinction_by_domain", "extinction_model", "twin", "weights",
           "half_wave", "third_wave", "weights_on", "outliers", "least_extinction", "fix", "free", *TIES,
-          "cycles", "observed", "batches", "thickness", "frame_scales", "frame_turns", "mosaicity",
+          "cycles", "tolerance", "observed", "batches", "thickness", "frame_scales", "frame_turns", "mosaicity",
           "esds"}
 
 RIDING = {"atoms", "on", "neighbours", "shape", "distance", "angle", "U", "torsion", "length"}
@@ -323,7 +323,7 @@ class Project:
         for key in "dynamical", "solvent":
             if doc.get(key):
                 raise ValueError(f"'{key}' does not go with several sets of data")
-        _known(self.settings, COMMON | {"fix", "free", "cycles", *TIES},
+        _known(self.settings, COMMON | {"fix", "free", "cycles", "tolerance", *TIES},
                "refine, with several sets of data")
         names = [str(b.get("name", k)) for k, b in enumerate(sets, 1)]
         if len(set(names)) < len(names) or any(set(n) & set(":/* ") for n in names):
@@ -640,6 +640,16 @@ def _tied(refinement, settings):
     if settings.get("equations") or settings.get("parameters"):
         refinement.relate(settings.get("equations"), settings.get("parameters"))
     refinement.bound(settings.get("bounds"))
+    return _until(refinement, settings)
+
+
+def _until(refinement, settings):
+    """With the `tolerance` of `refine`, the shift in esds at which it may stop."""
+    value = settings.get("tolerance", refinement.tolerance)
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 < value <= .3:
+        raise ValueError("refine: 'tolerance' is the largest shift in esds at which a refinement "
+                         f"may stop, a number up to 0.3, not {value!r}")
+    refinement.tolerance = float(value)
     return refinement
 
 
@@ -836,7 +846,7 @@ class PowderProject:
         _known(doc, {"title", "phases", "patterns", "refine", "information"}, "powder project")
         self.information = _files(doc)
         self.settings = dict(doc.get("refine") or {})
-        _known(self.settings, {"free", "cycles", *TIES}, "refine")
+        _known(self.settings, {"free", "cycles", "tolerance", *TIES}, "refine")
         for key in "phases", "patterns":
             if not isinstance(doc.get(key) or [], list):
                 raise ValueError(f"'{key}' is a list: each starts with a dash, '- name: ..'")
@@ -964,7 +974,7 @@ class PowderProject:
             [Link(**ln) for ln in self.settings.get("links", [])],
             self.settings.get("equations"), self.settings.get("parameters"))
         out.bound(self.settings.get("bounds"))
-        return out
+        return _until(out, self.settings)
 
     def updated(self, refinement):
         r = _rounded

@@ -2,6 +2,16 @@
 
 What a user notices. The numbers before 1.0 may still bring changes of the project file; they are named here.
 
+## 0.82.0
+
+- `integrate` tells a second part of a crystal from a second modulation vector: with b near c times the square root of 3, the spots of a part turned by 60 degrees were taken for
+  satellites. A cell that is given is also found when the lattice of the spots is two or three times as large.
+- Bruker frames of oblong detectors (768x512 and the like) get the right pixel size, and those whose header names a program version such as 8.5.0.27 can be read.
+- `find-k` and the maps work with a project of several patterns; they ended in a traceback.
+- Powder data in Igor's text format, as J-PARC writes them, can be read (`format: igor`).
+- The log tells how large a modulated moment is from place to place; it showed only the mean, which is zero for a wave.
+- `refine: tolerance` sets the largest shift, in esds, at which a refinement may stop. One that cannot go further while its last shift is below a tenth of an esd now counts as converged.
+
 ## 0.81.0
 
 - Tutorials [from published papers](examples/papers/README.md) with their measured data and the numbers of the paper beside ours: the magnetic structure of Mn3IrSi, the long-period one of

@@ -1405,28 +1405,33 @@ def lattice_rule(H):
 
 
 def on_known_cell(UB, cell, within=.08):
-    """The cell `cell` turned as the lattice UB is, or an error if it is not in that lattice."""
+    """The cell `cell` turned as the lattice UB is, or an error if it is not in that lattice. A
+    lattice that takes in satellites near a half or a third has cells so much larger."""
     from .geometry import Cell
     A = np.linalg.inv(UB)
     want = Cell(*cell).direct
     size = np.linalg.norm(want, axis=1)
     reach = int(np.ceil(size.max() / np.linalg.norm(A, axis=1).min())) + 1
-    n = np.array(np.meshgrid(*[np.arange(-reach, reach + 1)] * 3)).reshape(3, -1).T
-    v = n @ A
-    length = np.linalg.norm(v, axis=1)
-    some = [np.nonzero(abs(length - s) < within * s)[0] for s in size]
-    G = want @ want.T
-    best = (np.inf, None)
-    for a in some[0]:
-        for b in some[1][abs(v[some[1]] @ v[a] - G[0, 1]) < within * size[0] * size[1]]:
-            for c in some[2]:
-                M = v[[a, b, c]]
-                if np.linalg.det(M) < 0:
-                    continue
-                miss = abs((M @ M.T - G) / np.outer(size, size)).max()
-                if miss < best[0]:
-                    best = miss, M
-    if best[1] is None or best[0] > within:
+    for part, near in ((1, within), (2, within / 4), (3, within / 4)):
+        best = (np.inf, None)
+        steps = np.arange(-reach * part, reach * part + 1)
+        n = np.array(np.meshgrid(*[steps] * 3)).reshape(3, -1).T
+        v = n @ A / part
+        length = np.linalg.norm(v, axis=1)
+        some = [np.nonzero(abs(length - s) < near * s)[0] for s in size]
+        G = want @ want.T
+        for a in some[0]:
+            for b in some[1][abs(v[some[1]] @ v[a] - G[0, 1]) < near * size[0] * size[1]]:
+                for c in some[2]:
+                    M = v[[a, b, c]]
+                    if np.linalg.det(M) < 0:
+                        continue
+                    miss = abs((M @ M.T - G) / np.outer(size, size)).max()
+                    if miss < best[0]:
+                        best = miss, M
+        if best[0] <= near:
+            break
+    else:
         raise ValueError("the spots do not lie on the cell that was given; without one the "
                          "program looks for it")
     # the axes of the lattice may be off a little: only their directions are taken
@@ -1471,6 +1476,35 @@ def orient(scans, spots, cell=None, q=None, vectors=3, order=4, fixed_geometry=F
         raise ValueError(f"only {sum(len(p) for p in spots)} spots were found")
     if any(s.guesses for s in scans):
         scans = _guessed(scans, spots)
+    out = _best_orientation(scans, spots, cell, q, vectors, order, fixed_geometry, parts)
+    if cell is not None and out[1].share < .7:
+        # it may have been laid into the lattice the wrong way: the cell found without it knows
+        try:
+            free = orient(scans, spots, None, q, vectors, order, fixed_geometry, parts)[1]
+            other = _orient(scans, spots, cell, q, vectors, order, fixed_geometry, parts,
+                            on_known_cell(free.setting.UB, cell))
+            if other[1].share > out[1].share + .1:
+                out = other
+        except (ValueError, np.linalg.LinAlgError):
+            pass
+    found = out[1].setting.q
+    if q is None and parts > 1 and len(found) > 1 and len(out[1].setting.parts) == 1:
+        # one of the vectors may only stand for a second part of the crystal
+        begin = out[1].setting.UB if cell is None else None
+        for fewer, known in ((len(found) - 1, None), *((0, np.delete(found, k, 0))
+                                                       for k in range(len(found)))):
+            try:
+                other = _orient(scans, spots, cell, known, fewer, order, fixed_geometry, parts,
+                                begin)
+            except (ValueError, np.linalg.LinAlgError):
+                continue
+            if len(other[1].setting.parts) > 1 and other[1].share > out[1].share - .02:
+                return other
+    return out
+
+
+def _best_orientation(scans, spots, cell, q, vectors, order, fixed_geometry, parts):
+    """That of the first cell, or of a smaller one that explains the spots better."""
     rest = q, vectors, order, fixed_geometry, parts
     out = _orient(scans, spots, cell, *rest)
     if cell is None and parts > 1:
@@ -1483,8 +1517,8 @@ def orient(scans, spots, cell=None, q=None, vectors=3, order=4, fixed_geometry=F
                     return other
             except (ValueError, np.linalg.LinAlgError):
                 pass
-    if cell is None and q is None and vectors and out[1].share < .95 \
-            and len(out[1].setting.parts) == 1:
+    if cell is None and q is None and vectors and \
+            out[1].share < (.95 if len(out[1].setting.parts) == 1 else .7):
         # a large cell takes in many satellites by chance; the strongest spots know better
         try:
             begin = _first_cell(scans, [p[p.I > np.quantile(p.I, .75)] for p in spots], None)[0]

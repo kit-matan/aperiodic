@@ -40,6 +40,24 @@ def test_columns(tmp_path, text):
     check(f, "xy")
 
 
+def test_igor(tmp_path):
+    """The text files of J-PARC, and a file with two blocks."""
+    f, s = tmp_path / "a.histogramIgor", 1 + np.sqrt(Y)
+    body = "\n".join(f"{x:.6f} {y:.0f} {e:.9f}" for x, y, e in zip(X, Y, s))
+    f.write_text(f"IGOR\nWAVES/O tof, yint, yerr\nBEGIN\n{body}\nEND\n")
+    check(f, "igor", sigma=s)
+    two = "\n".join(f"\t{x:.6f}\t{2 * y:.0f}\tNaN\n\t{x:.6f}\t{2 * y:.0f}\t1" for x, y in zip(X, Y))
+    f.write_text(f"IGOR\nX // a comment\nWAVES/D/O tof, yint, yerr\nBEGIN\n{body}\nEND\n"
+                 f"X Display yint vs tof\nWAVES a, b, c\nBEGIN\n{two}\nEND\nX SetAxis left 0,1\n")
+    check(f, "igor", sigma=s)
+    check(f, "igor", bank=2, y=2 * Y, sigma=np.ones(len(Y)))
+    with pytest.raises(ValueError, match="1 to 2"):
+        read(f, bank=3)
+    f.write_text("IGOR\nWAVES a\nBEGIN\n1\n2\nEND\n")
+    with pytest.raises(ValueError, match="side by side"):
+        read(f)
+
+
 def test_angles_in_the_header(tmp_path):
     f = tmp_path / "a.dat"
     f.write_text("a sample\n10.0 0.05 10.55 T 4 K\n" + " ".join(f"{y:.0f}." for y in Y[:7]) + "\n"

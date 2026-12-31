@@ -515,10 +515,15 @@ class LeastSquares:
 
     by_square = {}                   # what _squares found in the last refinement
 
+    tolerance = 0.01                 # esds; a refinement goes on until no shift is above it
+    settled = 0.1                    # esds; what is left at the end may be so much
+
     on_cycle = None                  # called with the figures of every cycle as it ends
 
-    def _least_squares(self, cycles=50, tolerance=0.01, damping=1e-3):
-        """Levenberg-Marquardt. Converged when every shift is below `tolerance` esd."""
+    def _least_squares(self, cycles=50, tolerance=None, damping=1e-3):
+        """Levenberg-Marquardt. It stops when every shift is below `tolerance` esd, and has
+        converged too if they are below `settled` when no cycle is left or no step helps."""
+        tolerance = self.tolerance if tolerance is None else tolerance
         self.at_bound, released = (), set()
         C, free = self.constraints()
         if not free:
@@ -527,7 +532,7 @@ class LeastSquares:
         if len(self.y) + (held[3].sum() if held else 0) < len(free):
             raise ValueError(f"{len(free)} parameters but only {len(self.y)} observations")
         lam, history, converged, worst, cycle, flat = damping, [], False, np.inf, 0, 0
-        self.by_square, left = {}, set()
+        self.by_square, left, reached, stuck = {}, set(), [], False
         Ic, D = self.slopes(C)
         for cycle in range(1, cycles + 1):
             w = self._weights(Ic)
@@ -674,6 +679,8 @@ class LeastSquares:
                 log.log(logging.DEBUG if self.quiet else logging.WARNING,
                         "no step lowers chi^2, although the shifts are up to %.2f esd%s", worst, why)
                 break
+        if not converged and not reached and (stuck or lam <= 1e-2):
+            converged = worst < max(self.settled, tolerance)
         return Ic, D, C, free, cycle, converged, worst, history
 
     def _shifts(self, Ic, D, C, goof):
@@ -1203,7 +1210,7 @@ class Refinement(LeastSquares):
                                  "observed": int((obs & (order == k)).sum()),
                                  "R1": r1(obs & (order == k))} for k, m in enumerate(kind)}}
 
-    def refine(self, cycles=50, tolerance=0.01, damping=1e-3):
+    def refine(self, cycles=50, tolerance=None, damping=1e-3):
         result = self._result(*self._least_squares(cycles, tolerance, damping))
         if self.outliers is None and self.least is None:
             return result

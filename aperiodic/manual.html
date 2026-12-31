@@ -904,12 +904,16 @@ no difference. A sample enriched to 98 % has two atoms at one place, with occupa
 <td>the most cycles</td>
 </tr>
 <tr>
+<td><code>tolerance</code></td>
+<td>it stops when no parameter moves by more than so many esds: 0.01. If the cycles end before that, a last shift below 0.1 counts as converged too; the log gives it</td>
+</tr>
+<tr>
 <td><code>thickness</code>, <code>frame_scales</code>, <code>frame_turns</code>, <code>mosaicity</code></td>
 <td>see <em>Dynamical electron diffraction</em></td>
 </tr>
 </tbody>
 </table>
-<p>A powder project has <code>free</code>, <code>links</code>, <code>equations</code>, <code>parameters</code>, <code>bounds</code> and <code>cycles</code> only.</p>
+<p>A powder project has <code>free</code>, <code>links</code>, <code>equations</code>, <code>parameters</code>, <code>bounds</code>, <code>cycles</code> and <code>tolerance</code> only.</p>
 <h3 id="the-names-of-parameters">The names of parameters</h3>
 <p><code>aperiodic check</code> lists them all; the window shows them with their values.</p>
 <table>
@@ -1438,7 +1442,8 @@ coordinates, U and occupancies, and only the shifts that a rigid body allows are
   parameters follow. <code>aperiodic check</code> prints them all.</li>
 <li>Data are recognised by what stands in the file: columns, GSAS (STD, ESD, ALT, FXY and FXYE in CONST, SLOG and RALF
   binning), FullProf's free format, D1A/D2B and D1B, PANalytical <code>.xrdml</code>, Rigaku <code>.ras</code>, Bruker <code>.uxd</code>, <code>.raw</code> and
-  <code>.brml</code>, what MIDAS integrated (<code>.zarr.zip</code>; <code>bank</code> counts the slices of the rings of each sum of images), and powder CIF. <code>format</code> names one if needed, <code>bank</code> chooses a scan. Bruker has not published the layout of
+  <code>.brml</code>, what MIDAS integrated (<code>.zarr.zip</code>; <code>bank</code> counts the slices of the rings of each sum of images), the text files of Igor Pro that J-PARC's diffractometers
+  write (<code>bank</code> counts their blocks of WAVES), and powder CIF. <code>format</code> names one if needed, <code>bank</code> chooses a scan. Bruker has not published the layout of
   <code>.brml</code> and version 4 of <code>.raw</code>; they follow what other readers found, and were not tried with real files. Not read:
   other GSAS binnings. The times of a time-of-flight file of GSAS (FXY, FXYE) are where its bins start; the middles are used. Points
   with 0 counts and an uncertainty of 0 were not measured and are left out.</li>
@@ -1447,7 +1452,7 @@ coordinates, U and occupancies, and only the shifts that a rigid body allows are
 <p><code>polarization</code> is K in (1 + K cos^2 2theta), 1 for an unpolarised X-ray beam. GSAS-II's <code>Polariz.</code>
 P corresponds to K = (1-P)/P.</p>
 <h3 id="the-keys-of-a-powder-project">The keys of a powder project</h3>
-<p>At the top: <code>title</code>, <code>phases</code>, <code>patterns</code> and <code>refine</code> with <code>free</code>, <code>links</code>, <code>equations</code>, <code>parameters</code>, <code>bounds</code> and <code>cycles</code>.</p>
+<p>At the top: <code>title</code>, <code>phases</code>, <code>patterns</code> and <code>refine</code> with <code>free</code>, <code>links</code>, <code>equations</code>, <code>parameters</code>, <code>bounds</code>, <code>cycles</code> and <code>tolerance</code>.</p>
 <table>
 <thead>
 <tr>
@@ -1492,7 +1497,7 @@ P corresponds to K = (1-P)/P.</p>
 <tbody>
 <tr>
 <td><code>name</code>, <code>file</code>, <code>format</code>, <code>bank</code></td>
-<td>the data; <code>format</code> is one of <code>auto</code>, <code>xy</code>, <code>gsas</code>, <code>steps</code>, <code>d1a</code>, <code>xrdml</code>, <code>ras</code>, <code>uxd</code>, <code>raw</code>, <code>brml</code>, <code>midas</code>, <code>cif</code></td>
+<td>the data; <code>format</code> is one of <code>auto</code>, <code>xy</code>, <code>gsas</code>, <code>steps</code>, <code>d1a</code>, <code>xrdml</code>, <code>ras</code>, <code>uxd</code>, <code>raw</code>, <code>brml</code>, <code>midas</code>, <code>igor</code>, <code>cif</code></td>
 </tr>
 <tr>
 <td><code>radiation</code></td>
@@ -3279,7 +3284,8 @@ order   measured   different   I &gt; 3 sigma   mean I / sigma
 that were missed. <strong>The prediction</strong> should be good to a few tenths of a pixel. <strong>The picture</strong> shows the spots in one cell: what stands in a
 cluster away from the corners and from the vectors found is a vector that was missed.</p>
 <p><strong>Twins, and crystals grown together.</strong> If what one lattice leaves over lies on the same lattice turned another way, the crystal has
-a second part, and so on up to four. Every part is measured. Spots that touch are divided by their shapes; those that lie
+a second part, and so on up to four. In a cell that is nearly hexagonal, the spots of a second part can pass for satellites; so
+several vectors in a single crystal are held against fewer vectors in two parts, and the latter are taken when they explain as many spots. Every part is measured. Spots that touch are divided by their shapes; those that lie
 together, with more than 0.3 of their profiles in common, are measured as one, and the table says what each is made of:</p>
 <pre><code>the crystal has 2 parts, a twin or crystals grown together
 ...
@@ -7851,7 +7857,7 @@ the company that runs its model: keep data out of the folder that must not leave
 <td>only between these positions</td>
 </tr>
 <tr>
-<td><code>--format {auto,brml,cif,d1a,gsas,midas,ras,raw,steps,uxd,xrdml,xy}</code></td>
+<td><code>--format {auto,brml,cif,d1a,gsas,igor,midas,ras,raw,steps,uxd,xrdml,xy}</code></td>
 <td>of the files (auto)</td>
 </tr>
 <tr>

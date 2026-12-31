@@ -3,6 +3,7 @@ import struct
 
 import numpy as np
 import pytest
+import yaml
 
 from aperiodic import peaks
 from aperiodic.__main__ import main
@@ -279,6 +280,16 @@ def test_the_vector_of_what_a_powder_model_leaves_out(tmp_path, capsys):
     row = text.split("mean misfit in 1/A\n")[1].split("\n")[0].split()
     assert sorted(abs(float(v)) for v in row[1:4]) == pytest.approx([0, 0, .5], abs=.002)
     assert float(row[0]) > 3 and "k = (0 0 0) explains 1 of the 15" in text
+    # the same as the second of two patterns
+    doc = yaml.safe_load(refined.read_text())
+    first, second = doc["patterns"][0], {**doc["patterns"][0], "name": "other"}
+    first["limits"] = [first.get("limits", [20, 0])[0], 60]
+    dump({**doc, "patterns": [first, second],
+          "refine": {"free": [["*scale"]]}}, tmp_path / "c.yaml")
+    assert main(["find-k", str(tmp_path / "c.yaml"), "--pattern", "other"]) == 0
+    assert "explains 1 of the 15" in capsys.readouterr().out
+    assert main(["fourier", str(tmp_path / "c.yaml"), "--pattern", "other", "-o",
+                 str(tmp_path / "map")]) == 0
 
 
 def test_lines_that_only_the_group_forbids(tmp_path, capsys):

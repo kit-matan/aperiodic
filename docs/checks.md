@@ -36,6 +36,8 @@ make of the cookbook's examples stands in the [manual](manual.md) beside each of
 | Fundamental parameters: whole peaks at 15, 40 and 100 degrees, sharp lines | NIST's FPAPC program, within 0.3 % of the peak height with Soller slits |
 | Axial divergence of line source, sample and slit | 200,000 traced rays, within 0.15 % of the peak height |
 | Readers of detector images, ten kinds of file: pixels, and where each points in space | dxtbx of DIALS, equal to seven digits; for Bruker's files the hand is SAINT's instead |
+| Bruker frames of oblong Photon detectors; Igor's text files of powder data | the pixel of 0.135 mm that all sizes of the detector have; files as J-PARC writes them |
+| A second part of a crystal or a second vector, where b is near c times the square root of 3 | drawn images: the turn of 60 degrees, one vector and more than 92 % of the spots, with the cell given or not |
 | Intensities from images of modulated thiourea (Bruker, 787 images) | as measured, equivalent main reflections agree to 7.7 % (in SAINT's files to 21 %); scatter against SAINT's 5 to 17 % for strong ones |
 | Intensities from images of cytidine (Pilatus, 6250 images) | DIALS: strong reflections of the scan that can be compared differ by 1.1 %; R_meas 9.3 % (DIALS 7.8 %); solved and refined from them to R1 0.045 |
 | Share of the second part of two twins, from their images, then refined | 0.209, 0.2061(4) against the published 0.200(10); 0.463, 0.4629(9) against 0.463(3) |

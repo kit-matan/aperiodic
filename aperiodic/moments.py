@@ -37,19 +37,20 @@ def moment_names(structure, prefix=""):
             for n in a.names if MOMENT.fullmatch(n)]
 
 
+def moment_sizes(structure, atom):
+    """The sizes of an atom's moment over all phases of its waves, in Bohr magnetons."""
+    unit = structure.cell.direct / structure.cell.lengths[:, None]
+    waves = structure.group.harmonics(len(atom.moment_mod))
+    t = np.array(list(product(np.linspace(0, 1, 24, endpoint=False), repeat=waves.shape[1])))
+    phase = 2 * np.pi * t @ waves.T
+    m = atom.moment + np.sin(phase) @ atom.moment_mod[:, 0] + np.cos(phase) @ atom.moment_mod[:, 1]
+    return np.linalg.norm(m @ unit, axis=1)
+
+
 def largest_moment(structure):
     """In Bohr magnetons, over all atoms and phases."""
-    unit = structure.cell.direct / structure.cell.lengths[:, None]
-    out = 0.0
-    for a in structure.atoms:
-        if a.magnetic:
-            waves = structure.group.harmonics(len(a.moment_mod))
-            t = np.array(list(product(np.linspace(0, 1, 24, endpoint=False),
-                                      repeat=waves.shape[1])))
-            phase = 2 * np.pi * t @ waves.T
-            m = a.moment + np.sin(phase) @ a.moment_mod[:, 0] + np.cos(phase) @ a.moment_mod[:, 1]
-            out = max(out, np.linalg.norm(m @ unit, axis=1).max())
-    return float(out)
+    return float(max((moment_sizes(structure, a).max() for a in structure.atoms if a.magnetic),
+                     default=0.0))
 
 
 def domain_laws(kept, group, supercell=None):

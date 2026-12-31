@@ -302,6 +302,32 @@ def test_satellites_are_no_part_of_a_twin():
                            [np.eye(3)]) is None
 
 
+@pytest.mark.parametrize("ratio, share, given", [
+    (1.006, .2, True), (1.006, .2, False), (1.01, .11, True), (1.01, .11, False)])
+def test_a_second_part_is_no_second_vector(monkeypatch, ratio, share, given):
+    """With b near c times the square root of 3, a turn by 60 degrees about a puts half of the
+    lattice points on others and the rest near (0 1/2 1/2) or a sixth, where they pass for
+    satellites of another vector. The given cell also has to be found in the lattice of all."""
+    cell = 7.3, 6.1 * 3**.5 * ratio, 6.1, 90, 90, 90
+    monkeypatch.setitem(globals(), "CELL", cell)
+    monkeypatch.setitem(globals(), "intensity", lambda H: 4000 * np.where(H[:, 3] == 0, 1, .3) * (
+        1.1 + np.cos(1.7 * H[:, 0]) * np.cos(1.3 * H[:, 1])
+        * np.cos(.9 * H[:, 2] + 2 * abs(H[:, 3]))))
+    law = turn(star([1, 0, 0]), 60.)
+    drawn = sum(crystal_images(part=(R, w), noise=2., count=60, q=np.array([0, .3135, 0]))[0]
+                for R, w in ((np.eye(3), 1 - share), (law, share)))
+    scans = [scan_of(np.random.default_rng(3).poisson(drawn).astype(np.uint16))]
+    _, found = integrate.orient(scans, [integrate.find_spots(s) for s in scans],
+                                cell if given else None)
+    order = [1, 2, 0] if given else [0, 1, 2]
+    assert found.setting.cell[:3] == pytest.approx(np.sort(cell[:3])[order], abs=.02)
+    assert len(found.setting.parts) == 2 and found.share > .92
+    q, = found.setting.q
+    assert np.sort(abs(q)) == pytest.approx([0, 0, .3135], abs=.002)
+    turned = domains.apart(found.setting.parts[1], np.eye(3), domains.symmetries(found.setting.UB))
+    assert turned == pytest.approx(60, abs=1)
+
+
 def test_the_law_is_described_by_an_axis():
     UB = basis(CELL)
     assert len(domains.symmetries(UB)) == 2                 # those of 2/m that are rotations

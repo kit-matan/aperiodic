@@ -1271,7 +1271,7 @@ class PowderRefinement(LeastSquares):
         inside = peaks.intensity[~out]
         return np.where(out & (len(inside) > 0), 10 * inside.max(initial=0), np.inf)
 
-    def refine(self, cycles=50, tolerance=0.01, damping=1e-3, report=None):
+    def refine(self, cycles=50, tolerance=None, damping=1e-3, report=None):
         """Run the stages in turn; the result is that of the last one."""
         for k in range(len(self.stages)):
             self.released = sum(self.stages[:k + 1], [])

@@ -346,9 +346,10 @@ no difference. A sample enriched to 98 % has two atoms at one place, with occupa
 | `esds` | `laue` counts Friedel opposites that are kept apart, and equivalents that were not averaged, as one observation in the esds, as SHELXL does, which makes them larger, up to 1.4 times for Friedel opposites alone; `all` counts every reflection, if left out |
 | `observed` | a reflection counts as observed if I is more than so many sigma: 3 |
 | `cycles` | the most cycles |
+| `tolerance` | it stops when no parameter moves by more than so many esds: 0.01. If the cycles end before that, a last shift below 0.1 counts as converged too; the log gives it |
 | `thickness`, `frame_scales`, `frame_turns`, `mosaicity` | see *Dynamical electron diffraction* |
 
-A powder project has `free`, `links`, `equations`, `parameters`, `bounds` and `cycles` only.
+A powder project has `free`, `links`, `equations`, `parameters`, `bounds`, `cycles` and `tolerance` only.
 
 ### The names of parameters
 
@@ -847,7 +848,8 @@ A project with `phases` and `patterns` is a powder refinement, constant waveleng
   parameters follow. `aperiodic check` prints them all.
 - Data are recognised by what stands in the file: columns, GSAS (STD, ESD, ALT, FXY and FXYE in CONST, SLOG and RALF
   binning), FullProf's free format, D1A/D2B and D1B, PANalytical `.xrdml`, Rigaku `.ras`, Bruker `.uxd`, `.raw` and
-  `.brml`, what MIDAS integrated (`.zarr.zip`; `bank` counts the slices of the rings of each sum of images), and powder CIF. `format` names one if needed, `bank` chooses a scan. Bruker has not published the layout of
+  `.brml`, what MIDAS integrated (`.zarr.zip`; `bank` counts the slices of the rings of each sum of images), the text files of Igor Pro that J-PARC's diffractometers
+  write (`bank` counts their blocks of WAVES), and powder CIF. `format` names one if needed, `bank` chooses a scan. Bruker has not published the layout of
   `.brml` and version 4 of `.raw`; they follow what other readers found, and were not tried with real files. Not read:
   other GSAS binnings. The times of a time-of-flight file of GSAS (FXY, FXYE) are where its bins start; the middles are used. Points
   with 0 counts and an uncertainty of 0 were not measured and are left out.
@@ -858,7 +860,7 @@ P corresponds to K = (1-P)/P.
 
 ### The keys of a powder project
 
-At the top: `title`, `phases`, `patterns` and `refine` with `free`, `links`, `equations`, `parameters`, `bounds` and `cycles`.
+At the top: `title`, `phases`, `patterns` and `refine` with `free`, `links`, `equations`, `parameters`, `bounds`, `cycles` and `tolerance`.
 
 | key of a phase | meaning |
 |---|---|
@@ -871,7 +873,7 @@ At the top: `title`, `phases`, `patterns` and `refine` with `free`, `links`, `eq
 
 | key of a pattern | meaning |
 |---|---|
-| `name`, `file`, `format`, `bank` | the data; `format` is one of `auto`, `xy`, `gsas`, `steps`, `d1a`, `xrdml`, `ras`, `uxd`, `raw`, `brml`, `midas`, `cif` |
+| `name`, `file`, `format`, `bank` | the data; `format` is one of `auto`, `xy`, `gsas`, `steps`, `d1a`, `xrdml`, `ras`, `uxd`, `raw`, `brml`, `midas`, `igor`, `cif` |
 | `radiation` | `xray`, `neutron` or `electron` |
 | `wavelength`, `ratio` | in A, or several with the intensities of the others over the first |
 | `emission`, `instrument` | fundamental parameters in place of an empirical profile |
@@ -2128,7 +2130,8 @@ that were missed. **The prediction** should be good to a few tenths of a pixel. 
 cluster away from the corners and from the vectors found is a vector that was missed.
 
 **Twins, and crystals grown together.** If what one lattice leaves over lies on the same lattice turned another way, the crystal has
-a second part, and so on up to four. Every part is measured. Spots that touch are divided by their shapes; those that lie
+a second part, and so on up to four. In a cell that is nearly hexagonal, the spots of a second part can pass for satellites; so
+several vectors in a single crystal are held against fewer vectors in two parts, and the latter are taken when they explain as many spots. Every part is measured. Spots that touch are divided by their shapes; those that lie
 together, with more than 0.3 of their profiles in common, are measured as one, and the table says what each is made of:
 
 ```
@@ -4411,7 +4414,7 @@ The sum, average or difference of powder patterns, with its esds, and whether th
 | `--outliers N` | leave out what lies more than N esds from the median of three or more, and make up for it |
 | `--join` | with --average: over all that any of them covers, as for a pattern measured in parts |
 | `--limits FROM TO` | only between these positions |
-| `--format {auto,brml,cif,d1a,gsas,midas,ras,raw,steps,uxd,xrdml,xy}` | of the files (auto) |
+| `--format {auto,brml,cif,d1a,gsas,igor,midas,ras,raw,steps,uxd,xrdml,xy}` | of the files (auto) |
 | `--bank BANK` | which bank or scan of each file |
 | `-o`, `--output OUTPUT` | name of the new file, a .xye (combined) |
 

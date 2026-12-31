@@ -31,7 +31,7 @@ from .friedel import better_weights, by_quotients
 from .geometry import Geometry
 from .model import with_tensors
 from .neutrons import scattering_length
-from .moments import domain_laws, largest_moment, of_crystal, of_powder
+from .moments import domain_laws, largest_moment, moment_sizes, of_crystal, of_powder
 from .plots import (plot_backgrounds, plot_calibration, plot_distances, plot_folded, plot_layer,
                     plot_lines, plot_path, plot_pattern, plot_plane, plot_profile, plot_series,
                     plot_simulation, plot_stack, plot_superspace, plot_valences)
@@ -119,8 +119,10 @@ def show_model(st, title):
               + (f"Wyckoff {letters[k]}  " if letters[k] else "")
               + (f"subsystem {a.subsystem}  " if st.subsystems else "") +
               f"x = {np.round(a.x, 5).tolist()}"
-              + (f"  moment {np.round(a.moment, 3).tolist()} muB" if a.magnetic else "")
+              + (f"  {'mean ' if len(a.moment_mod) else ''}moment "
+                 f"{np.round(a.moment, 3).tolist()} muB" if a.magnetic else "")
               + (f"  modulation: {', '.join(kinds)}" if kinds else "")
+              + (f"; the moment is {moment_range(st, a)}" if len(a.moment_mod) else "")
               + (f"  anharmonic, {100 * st.negative_share(k):.1f} % of its density is negative"
                  if len(a.anharmonic) else "")
               + (f"  multipoles, charge {a.multipole.charge:+.3f}" if a.multipole else "")
@@ -723,6 +725,17 @@ def difference_density(r):
     return found[1]
 
 
+def place_of(items, one):
+    """Where an object stands in a list; `index` would compare the arrays in it."""
+    return next(k for k, item in enumerate(items) if item is one)
+
+
+def moment_range(structure, atom):
+    sizes = moment_sizes(structure, atom)
+    return (f"{sizes.min():.3f} to {sizes.max():.3f} muB from place to place, "
+            f"root mean square {np.sqrt((sizes**2).mean()):.3f}")
+
+
 def pick(items, name, what):
     """The item called `name`, or the only one."""
     if name is None:
@@ -779,7 +792,7 @@ def _amplitudes(p, phase=None, pattern=None, data=None):
         phase = ordinary_phase(r.phases, phase)
         pattern = pick([pat for pat in r.patterns if phase in r.phases_in(pat)
                         and not pat.signed], pattern, "pattern")
-        return phase.structure, powder_amplitudes(r, r.patterns.index(pattern), phase)
+        return phase.structure, powder_amplitudes(r, place_of(r.patterns, pattern), phase)
     r = chosen_set(p, p.refinement(p.reflections()[0]), data)
     return p.structure, crystal_amplitudes(r)
 
@@ -2100,7 +2113,7 @@ def _extra_lines(args):
     pat = pick(r.patterns, args.pattern, "pattern")
     if pat.signed:
         raise ValueError("a pair distribution function has no reflections")
-    i = r.patterns.index(pat)
+    i = place_of(r.patterns, pat)
     yc = r.calculate()[0]
     start = sum(len(q.x) for q in r.patterns[:i])
     lines, n = peaks.leftover(pat, yc[start:start + len(pat.x)], args.least)

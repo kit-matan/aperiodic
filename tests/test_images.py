@@ -14,6 +14,7 @@ import struct
 import numpy as np
 import pytest
 
+from aperiodic import images
 from aperiodic.images import open_scans, without
 
 WIDE, HIGH = 96, 64
@@ -328,7 +329,7 @@ def dtrek(path, k, image):
     path.write_bytes(head.encode().ljust(4096, b" ") + stored.tobytes())
 
 
-def bruker(path, k, image, form=100, turning="omega"):
+def bruker(path, k, image, form=100, turning="omega", program="", words=()):
     """One byte a pixel, with lists of what does not go into it."""
     side = 128                                          # only square ones are common
     whole = np.zeros((side, side), np.int64) + 5
@@ -370,7 +371,7 @@ def bruker(path, k, image, form=100, turning="omega"):
         ("WAVELEN", f"{WAVE} 0.70930 0.71359 0.63229"), ("MAXXY", "1 1"), ("AXIS", axis),
         ("ENDING", f"-12.0 {omega + .5 * (axis == 2)} {phi + .5 * (axis == 3)} 54.7"),
         ("DETPAR", "0 0 0 0 0"), ("DETPAR", "0"), ("LUT", ""), ("DISPLIM", "0 63"),
-        ("PROGRAM", ""), ("ROTATE", 0), ("BITMASK", "$NULL"),
+        ("PROGRAM", program), ("ROTATE", 0), ("BITMASK", "$NULL"),
         ("OCTMASK", f"0 0 0 {side - 1} {side - 1} {2 * side - 2}"),
         ("OCTMASK", f"{side - 1} {side - 1}"), ("ESDCELL", "0 0 0 0 0"), ("ESDCELL", "0"),
         ("DETTYPE", "CMOS-PHOTONII 10.0 0.5 0 0.425 0.035 1"), ("NEXP", f"1 0 {base} 0 0"),
@@ -378,8 +379,24 @@ def bruker(path, k, image, form=100, turning="omega"):
         ("CSIZE", ""), ("DNSMET", ""), ("DARK", ""), ("AUTORNG", "0 0 0 0 163809"),
         ("ZEROADJ", "0 0 0 0"), ("XTRANS", "0 0 0"), ("HKL&XY", "0 0 0 0 0"),
         ("AXES2", "0 0 0 0"), ("ENDING2", "0 0 0 0"), ("FILTER2", "0 0 0 1"), ("LEPTOS", "")]
+    lines = [(a, dict(words).get(a, b)) for a, b in lines]
     head = b"".join(f"{a:<7}:{b}".ljust(80).encode() for a, b in lines)
     path.write_bytes(head.ljust(15 * 512, b".") + shown.astype(np.uint8).tobytes() + lists)
+
+
+@pytest.mark.parametrize("rows, columns, per_cm", [
+    (512, 512, 74.074), (1024, 1024, 37.037), (1024, 768, 37.037), (768, 512, 74.074),
+    (512, 768, 74.074)])
+def test_the_pixels_of_an_oblong_bruker_detector(tmp_path, rows, columns, per_cm):
+    """Those of the Photon detectors are 0.135 mm, whatever part of the sensor is there. The
+    version of a program looks like a number and is none."""
+    file = tmp_path / "a_01_0001.sfrm"
+    bruker(file, 0, np.zeros((HIGH, WIDE), int), program="BIS V6.2.12/2019-10-28 8.5.0.27", words={
+        "NROWS": rows, "NCOLS": columns, "DETTYPE": f"PHOTON {per_cm} 0.5 0 0.425 0.035 1"})
+    scan = images._bruker([file])
+    assert scan.size == (columns, rows)
+    assert np.linalg.norm(scan.fast) == pytest.approx(.135, rel=1e-4)
+    assert np.linalg.norm(scan.slow) == pytest.approx(.135, rel=1e-4)
 
 
 def packed(line, blocks):

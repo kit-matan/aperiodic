@@ -1,4 +1,5 @@
 """Constraints and least squares: against cctbx, and by recovering a known answer."""
+from copy import deepcopy
 from pathlib import Path
 
 import numpy as np
@@ -235,6 +236,29 @@ def test_what_the_data_cannot_determine_is_reported_not_hidden():
     res = Refinement(st, data).refine()                 # the scale and every occupancy
     assert not res.converged
     assert any({"scale", "Fe1.occ", "O1.occ"} <= set(g) for g in res.singular)
+
+
+def test_when_a_refinement_may_stop():
+    """`tolerance` is the largest shift in esds at which it stops: with a loose one it ends sooner,
+    and as near to the full answer as it says."""
+    st = Structure(Cell(5, 6, 7), SuperspaceGroup(["-x,y,-z"]), [
+        Atom("Fe1", "Fe", [.13, .29, .1], .01), Atom("O1", "O", [.4, .1, .7], .01)], "neutron")
+    data, _ = noisy(st, 1.0, 1)
+    ends = []
+    for tolerance in (.3, 1e-4):
+        r = Refinement(deepcopy(st), data, fix=["*.occ"])
+        r.set(r.get() * 1.03)
+        r.tolerance = tolerance
+        ends.append(r.refine())
+    loose, strict = ends
+    assert loose.converged and strict.converged and loose.cycles < strict.cycles
+    assert max(abs(loose.values[n] - strict.values[n]) / strict.esds[n]
+               for n in strict.esds if strict.esds[n]) < .3
+    # one that is asked for more than rounding allows has still arrived
+    for settled, right in ((.1, True), (0, False)):
+        r = Refinement(deepcopy(st), data, fix=["*.occ"])
+        r.tolerance, r.settled = 1e-15, settled
+        assert r.refine().converged is right
 
 
 def test_links_and_contradictions():
