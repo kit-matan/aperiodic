@@ -13,7 +13,7 @@ import scipy.linalg
 import scipy.sparse.linalg
 from scipy.sparse.csgraph import connected_components
 
-from . import domains, kernels
+from . import answers, domains, kernels
 from .data import Components, Reflections
 from .images import Scan, cross, turn, without
 
@@ -844,22 +844,22 @@ def reflections(scan, setting, k, dmin, limits, shape, allowed=None, margin=0.0)
 
 
 def _reflections(scan, setting, k, dmin, limits, shape, allowed, margin, part):
-    from .peaks import orders
+    from .peaks import distinct
     UB = spin(setting.turns[k]) @ setting.UB
     top = 1 / dmin
     size = np.linalg.norm(np.linalg.inv(UB), axis=1)
     reach = np.ceil(size * top).astype(int) + 1
     grid = np.array(np.meshgrid(*[np.arange(-n, n + 1) for n in reach], indexing="ij")) \
         .reshape(3, -1).T
-    if allowed is not None:
-        grid = grid[allowed(grid)]
     parts = []
-    for m in orders(limits) if len(limits) else [()]:
-        for sign in (1, -1) if any(m) else (1,):
-            H = np.c_[grid, np.tile(sign * np.array(m, int), (len(grid), 1))].astype(int)
-            x = setting.vectors(k, H, part)
-            r = np.linalg.norm(x, axis=1)
-            parts.append(H[(r < top) & (r > 1e-6)])
+    # each place once: two sets of indices for one spot would share its intensity as they please
+    for m in distinct(setting.q, limits, allowed) if len(limits) else [()]:
+        H = np.c_[grid, np.tile(np.array(m, int), (len(grid), 1))].astype(int)
+        if allowed is not None:                         # the centring may shift the satellites
+            H = H[allowed(H)]
+        x = setting.vectors(k, H, part)
+        r = np.linalg.norm(x, axis=1)
+        parts.append(H[(r < top) & (r > 1e-6)])
     H = np.concatenate(parts)
     waves = scan.alpha or (scan.wavelength,)
     least = SPINDLE / (20 if electrons(scan) else 1)    # there all angles are small
@@ -1573,6 +1573,35 @@ def _best_orientation(scans, spots, cell, q, vectors, order, fixed_geometry, par
                     return other
             except (ValueError, np.linalg.LinAlgError):
                 pass
+    if cell is None and q is None:
+        # satellites near a third (or a quarter...) of a lattice vector lead to a cell that many
+        # times too long: its main reflections are then all on every third node
+        begin = _cell_within(out[1])
+        if begin is not None:
+            try:
+                other = _orient(scans, spots, None, *rest, begin)
+                whole = any(abs(n * v - np.rint(n * v)).max() < .02
+                            for v in other[1].setting.q for n in range(2, 7))
+                if other[1].share > out[1].share - .02 and not whole:
+                    out = other
+            except (ValueError, np.linalg.LinAlgError):
+                pass
+    if cell is None and q is None and vectors and \
+            (_doubts(out[1].setting.q) or out[1].share < .9):
+        # in a twin the satellites of all parts bend such a cell until they fit: then only the
+        # brightest spots tell, which lie on every third node more often than the others
+        tried = []
+        for begin in _thirds(out[1], spots):
+            try:
+                other = _orient(scans, spots, None, *rest, begin)
+            except (ValueError, np.linalg.LinAlgError):
+                continue
+            if other[1].share > out[1].share - .02:
+                if not _doubts(other[1].setting.q):
+                    return other
+                tried.append(other)
+        if tried:                       # still in doubt, but in the cell that the intensities show
+            return max(tried, key=lambda o: o[1].share)
     if cell is None and q is None and vectors and \
             out[1].share < (.95 if len(out[1].setting.parts) == 1 else .7):
         # a large cell takes in many satellites by chance; the strongest spots know better
@@ -1588,6 +1617,50 @@ def _best_orientation(scans, spots, cell, q, vectors, order, fixed_geometry, par
     return out
 
 
+def _sublattices(n):
+    """The lattices that hold every n-th node of one, as matrices of whole numbers."""
+    return [np.array([[a, 0, 0], [d, b, 0], [e, f, n // a // b]])
+            for a in range(1, n + 1) if n % a == 0 for b in range(1, n // a + 1)
+            if n // a % b == 0
+            for d in range(b) for e in range(n // a // b) for f in range(n // a // b)]
+
+
+def _cell_within(found, most=6):
+    """The reciprocal lattice of a smaller cell if nearly all main reflections that were found
+    are on every n-th node of the lattice, which no centring does, and None if they are not."""
+    from .peaks import _reduced
+    H = np.concatenate([h[g & (k == 0) & ~h[:, 3:].any(axis=1), :3]
+                        for h, g, k in zip(found.H, found.good, found.part)])
+    if len(H) < 50:
+        return None
+    size = 12
+    grid = np.array(np.meshgrid(*[np.arange(size)] * 3, indexing="ij")).reshape(3, -1).T
+    grid = grid[Rule(found.rule.letter, found.rule.vectors[:, :3])(grid)]
+    for n in range(most, 1, -1):                        # the smallest cell first
+        for M in _sublattices(n):
+            inside, nodes = ((abs(k - np.rint(k)) < .01).all(axis=1).mean() for k in
+                             (h @ np.linalg.inv(M).T for h in (H, grid)))
+            if inside > .97 and nodes < .6:
+                return np.linalg.inv(_reduced(np.linalg.inv(found.setting.UB @ M)))
+    return None
+
+
+def _thirds(found, spots, least=1.15):
+    """The reciprocal lattices with a third of one axis of the cell, for the axes on whose every
+    third node the main reflections have `least` times the intensity that chance gives them,
+    the most likely first."""
+    from .peaks import _reduced
+    rows = [g & (k == 0) & ~h[:, 3:].any(axis=1) for h, g, k in zip(found.H, found.good,
+                                                                    found.part)]
+    H = np.concatenate([h[r, :3] for h, r in zip(found.H, rows)])
+    I = np.concatenate([p.I[r] for p, r in zip(spots, rows)])
+    if len(H) < 50:
+        return []
+    gain = [I[H[:, c] % 3 == 0].sum() / I.sum() * 3 for c in range(3)]
+    return [np.linalg.inv(_reduced(np.linalg.inv(found.setting.UB @ np.diag(np.where(
+        np.arange(3) == c, 3, 1))))) for c in np.argsort(gain)[::-1] if gain[c] > least]
+
+
 def _cell_of_twin(found, most=6):
     """The reciprocal lattice of a smaller cell if the indices are those of two such lattices in
     different directions, and None if they are not."""
@@ -1598,12 +1671,9 @@ def _cell_of_twin(found, most=6):
         return None
     size = 12                                           # of a block of nodes
     grid = np.array(np.meshgrid(*[np.arange(size)] * 3, indexing="ij")).reshape(3, -1).T
-    grid = grid[found.rule(grid)]
+    grid = grid[Rule(found.rule.letter, found.rule.vectors[:, :3])(grid)]
     for n in range(2, most + 1):
-        cells = [np.array([[a, 0, 0], [d, b, 0], [e, f, n // a // b]])
-                 for a in range(1, n + 1) if n % a == 0 for b in range(1, n // a + 1)
-                 if n // a % b == 0
-                 for d in range(b) for e in range(n // a // b) for f in range(n // a // b)]
+        cells = _sublattices(n)
         inside, nodes = (np.array([(abs(k - np.rint(k)) < .01).all(axis=1) for k in
                                    (h @ np.linalg.inv(M).T for M in cells)], float) for h in (H, grid))
         both, by_chance = (v.mean(axis=1)[:, None] + v.mean(axis=1) - v @ v.T / v.shape[1]
@@ -1838,6 +1908,31 @@ def _orient(scans, spots, cell, q, vectors, order, fixed_geometry, parts=1, begi
             if (misfit(r, use) > 1.2 * best[1] + .03).any():
                 setting = best[0]
             found = vectors_found()
+        def halved(v):                  # twice the vector has fewer components: (x 0 1/2)
+            return v.order > 1 and (abs(2 * v.q - np.rint(2 * v.q)) > .05).sum() < \
+                (abs(v.q - np.rint(v.q)) > .05).sum()
+        while len(setting.parts) < parts and (len(found) > 1 or any(map(halved, found)) or
+                                              found and _doubts(np.array([v.q for v in found]))):
+            # the spots of a further part of the crystal pass for satellites of more vectors, or
+            # of one of which the true vector is the double: with one vector alone, and then
+            # with its double, such a part is looked for first
+            before, have = setting, len(setting.parts)
+            twice = [(2 * v.q - np.rint(2 * v.q), max(1, v.order // 2)) for v in found
+                     if v.order > 1]
+            for q1, n in [(v.q, v.order) for v in found] + [t for t in twice if not beside(t[0])]:
+                setting, limits = replace(before, q=q1[None]), [n]
+                try:
+                    refined(.04, 10, free + ("q",))
+                    look_for_parts(.1)
+                except (ValueError, np.linalg.LinAlgError):
+                    continue
+                if len(setting.parts) > have:
+                    break
+            if len(setting.parts) == have:
+                setting, limits = before, []
+                break
+            setting, limits = replace(setting, q=np.zeros((0, 3))), []
+            found = vectors_found()
         if found:
             setting = replace(setting, q=np.array([v.q for v in found]))
             limits = [v.order for v in found]
@@ -1887,11 +1982,31 @@ def _orient(scans, spots, cell, q, vectors, order, fixed_geometry, parts=1, begi
     share = np.concatenate(good)[whole].mean() if whole.any() else 0.0
     lines = []
     for s, g in zip(scans, good):
-        if len(g) and g.mean() < .5:
+        if len(g) and g.mean() < .7:
             lines.append(f"{s.name}: only {100 * g.mean():.0f} % of its spots are indexed: other "
-                         "crystals, a cell, ice or powder, or satellites of a further vector")
+                         "crystals, ice or powder, satellites of a further vector, or a cell "
+                         "that is not the crystal's (give --cell if it is known)")
+    if q is None:
+        lines += _doubts(setting.q)
     return scans, Orientation(setting, H, good, limits, rule, end, fixed, lines, share,
                               part, shared, cell_esd, q_esd)
+
+
+def _doubts(q):
+    """What to say of modulation vectors that were found and not given, where the spots of a
+    twin or of a larger cell would have led to the same."""
+    advice = "look at the picture, and give --cell, --q or --vectors where they are known"
+    near = [k for k, v in enumerate(q, 1)
+            if (abs(2 * v - np.rint(2 * v)) < .06).all() and abs(v - np.rint(v)).max() > .1]
+    if near:
+        return [" and ".join(f"q{k}" for k in near) + (" is" if len(near) == 1 else " are")
+                + " close to half a lattice vector. Such spots belong more often to a further "
+                "part of a twin, or to a cell twice as large, than to a modulation: " + advice]
+    if len(q) > 1:
+        return [f"{len(q)} modulation vectors were found. Few crystals have more than one, and "
+                "the spots of a further part of a twin, or of a larger cell, look the same: "
+                + advice]
+    return []
 
 
 def _with(UB, vectors):
@@ -2338,6 +2453,30 @@ def summary(result, limits):
     return lines
 
 
+def weak_main_reflections(result):
+    """Nothing if the main reflections are the strong ones, as they are in every modulated
+    crystal. A line to say if the satellites are stronger, and an error if the main reflections
+    have no intensity at all: then the indices are not those of the crystal."""
+    if result.H.shape[1] == 3:
+        return []
+    main = ~result.H[:, 3:].any(axis=1)
+    x = result.I / result.sigma
+    if main.sum() < 10 or (~main).sum() < 10:
+        return []
+    a, b = x[main].mean(), x[~main].mean()
+    if a < 1 and b > 3:
+        raise ValueError(
+            f"the main reflections have no intensity (mean I / sigma {a:.1f}) and the satellites "
+            f"have ({b:.1f}): the cell and the modulation vectors that were found are not those "
+            "of the crystal. Give the cell with --cell, and the vector with --q or the number of "
+            "vectors with --vectors")
+    if a < b:
+        return [f"the main reflections are weaker than the satellites (mean I / sigma {a:.1f} "
+                f"against {b:.1f}): the cell or the vectors may not be those of the crystal. Give "
+                "--cell, --q or --vectors where they are known"]
+    return []
+
+
 def process(scans, cell=None, q=None, vectors=3, order=None, dmin=None, pool=None, tell=print,
             parts=4):
     """(scans, spots, Orientation, Integrated, d, shares of up to `parts` parts of a twin):
@@ -2360,7 +2499,8 @@ def process(scans, cell=None, q=None, vectors=3, order=None, dmin=None, pool=Non
         tell(f"{s.name}: {len(s)} images of {abs(s.step):g} degrees, {len(spots[-1])} spots")
     scans, found = orient(scans, spots, cell, q, vectors, 4 if order is None else max(order, 1),
                           parts=parts)
-    for line in found.lines:
+    doubts = list(found.lines)
+    for line in doubts:
         tell(line)
     tell("cell " + " ".join(number(v, e) if e else f"{v:.4g}" for v, e in
                             zip(found.setting.cell, found.cell_esd)) + ", centring "
@@ -2387,4 +2527,8 @@ def process(scans, cell=None, q=None, vectors=3, order=None, dmin=None, pool=Non
          "overloaded or not wholly on usable pixels")
     for line in summary(result, found.limits):
         tell(line)
+    doubts += weak_main_reflections(result)
+    for line in doubts[len(found.lines):]:
+        tell(line)
+    answers.warn(*doubts)
     return scans, spots, found, result, dmin, shares

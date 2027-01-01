@@ -2,6 +2,16 @@
 
 What a user notices. The numbers before 1.0 may still bring changes of the project file; they are named here.
 
+## 0.91.0
+
+- `integrate` without `--q` or `--vectors` no longer gives main reflections without intensity when it takes the spots of a twin's further part for a second vector near
+  half a lattice vector: orders of satellites that lie on the same place are counted once, parts are looked for before further vectors, and also with twice a vector
+  that was found.
+- `integrate` without `--cell` finds the cell where satellites near a third of a lattice vector are as strong as the main reflections; before, it took a cell three times as long.
+- What is still doubtful is said, and reaches `warnings` of `--json`: a vector near half a lattice vector, more than one vector, main reflections weaker than the satellites.
+  Main reflections without intensity beside satellites with intensity end the run with an error that names `--cell`, `--q` and `--vectors`.
+- `integrate` of a centred cell with satellites no longer stops with an error of the program.
+
 ## 0.90.0
 
 - `transform --modulated` writes a structure in a supercell as a modulated one: it finds the basic cell, q, the waves, crenels where atoms are missing, and the operations of superspace that the

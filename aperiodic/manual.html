@@ -3462,6 +3462,9 @@ altogether, since no spot is left over: that takes a law (see Twins).</p>
 <ul>
 <li>A known cell helps: <code>--cell</code>, and <code>--q</code> for the vectors. Give <code>--cell</code> also when satellites near simple fractions are taken for
   a larger cell, or <code>--vectors 0</code> when the crystal has none.</li>
+<li>Read what it says about the vectors it found. A vector near half a lattice vector, or more than one vector, is more often a further part of a twin or a larger cell
+  than a modulation; then give <code>--cell</code>, <code>--q</code> or <code>--vectors 1</code>. In the table of orders the main reflections must be the strongest: if they are weaker than
+  the satellites it is said, and if they have no intensity at all the run ends with an error, since the cell and the vectors are then not those of the crystal.</li>
 <li><code>--mask</code> leaves out the shadow of the beam stop or of the cryostat; pixels that the file marks as useless are left out anyway.</li>
 <li>Headers are often wrong. <code>--wavelength</code>, <code>--distance</code>, <code>--centre</code>, <code>--axis</code> and <code>--polarization</code> replace what they say. <code>--axis</code> is the
   direction of the axis of rotation in the axes of the header; for the short headers of Dectris and ADSC, which name none, y is up, the beam runs along -z
