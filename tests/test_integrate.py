@@ -383,16 +383,17 @@ def test_a_spot_that_nobody_predicted_does_not_spoil_the_rocking_curve():
 NEARLY = 7.3, 6.1, 6.1 * 3**.5 * .99, 90, 90.18, 90
 
 
-def three_parts(monkeypatch, shares):
+def three_parts(monkeypatch, shares, satellites=.3, dose=1.0, count=60):
     """Drawn: a monoclinic crystal whose b, c net is nearly hexagonal, and parts of it turned by
-    120 degrees about a*, with weak satellites along b."""
+    120 degrees about a*, with satellites along b, `satellites` times as strong as the main
+    reflections."""
     monkeypatch.setattr(sys.modules[__name__], "CELL", NEARLY)
     monkeypatch.setattr(sys.modules[__name__], "intensity", lambda H: 4000 * np.where(
-        H[:, 3] == 0, 1, .3) * (1.1 + np.cos(1.7 * H[:, 0]) * np.cos(1.3 * H[:, 1])
-                                * np.cos(.9 * H[:, 2] + 2 * abs(H[:, 3]))))
-    images = sum(crystal_images(part=(turn(star([1, 0, 0]), a), w), noise=2., count=60,
-                                q=np.array([0, .3129, 0]))[0]
-                 for a, w in zip((0, 120., -120.), shares))
+        H[:, 3] == 0, 1, satellites) * (1.1 + np.cos(1.7 * H[:, 0]) * np.cos(1.3 * H[:, 1])
+                                        * np.cos(.9 * H[:, 2] + 2 * abs(H[:, 3]))))
+    images = dose * sum(crystal_images(part=(turn(star([1, 0, 0]), a), w), noise=2., count=count,
+                                       q=np.array([0, .3129, 0]))[0]
+                        for a, w in zip((0, 120., -120.), shares) if w)
     scans = [scan_of(np.random.default_rng(3).poisson(images).astype(np.uint16))]
     return scans, [integrate.find_spots(s) for s in scans]
 
@@ -431,3 +432,115 @@ def test_a_given_vector_in_a_cell_near_ninety(monkeypatch, seed):
                   (f.setting.q[0] - q) / f.q_esd[0]]
     assert (f.cell_esd[[3, 5]] == 0).all() and (f.cell_esd[free] > 1e-5).all()
     assert np.sqrt((pulls**2).mean()) < 2.5 and abs(pulls).max() < 5
+
+
+# A cell and vectors that are found, not given ------------------------------------------------
+def test_strong_satellites_near_a_third_make_no_longer_cell(monkeypatch):
+    """Satellites at 0.3129 b* that are as strong as the main reflections fit a cell with three
+    times b nearly; the cell that was drawn and its vector are found all the same."""
+    scans, spots = three_parts(monkeypatch, (1, 0, 0), satellites=1.0)
+    _, found = integrate.orient(scans, spots)
+    s = found.setting
+    assert sorted(s.cell[:3]) == pytest.approx(sorted(NEARLY[:3]), rel=1e-3)
+    assert len(s.q) == 1 and np.sort(abs(s.q[0]))[-1] == pytest.approx(.3129, abs=1e-3)
+    assert found.share > .95 and not found.lines
+
+
+@pytest.mark.parametrize("q, limits, rule", [
+    ([[0, .5, .5]], [2], None), ([[1 / 3, 0, 0]], [3], None), ([[0, .3129, 0]], [2], None),
+    ([[0, .3129, 0], [0, .5, .5]], [2, 2], None), ([[1, 0, 0]], [1], [.5, .5, 0, 0]),
+    ([[1, 0, 0]], [1], [.5, .5, 0, .5]), ([[.5, .5, 0]], [2], [.5, .5, 0, .5])])
+def test_orders_that_lie_on_each_other_are_counted_once(q, limits, rule):
+    """The orders that `distinct` keeps have every place of the satellites, and each once: all
+    indices of a block are laid out and the places compared."""
+    from aperiodic import peaks
+    q = np.array(q, float)
+    allowed = None if rule is None else integrate.Rule("C", np.array([rule]))
+    g = np.array(np.meshgrid(*[np.arange(-6, 7)] * 3)).reshape(3, -1).T
+
+    def places(orders):
+        H = np.concatenate([np.c_[g, np.tile(m, (len(g), 1))] for m in orders]).astype(int)
+        if allowed is not None:
+            H = H[allowed(H)]
+        x = np.round((H[:, :3] + H[:, 3:] @ q) * 1000).astype(int)
+        return x[(abs(x) <= 2000).all(axis=1)]      # far from the edge of the block
+    every = [np.array(m) * sign for m in peaks.orders(limits) for sign in (1, -1)]
+    kept = peaks.distinct(q, limits, allowed)
+    once = places(kept)
+    assert kept[0] == (0,) * len(q)
+    assert len(np.unique(once, axis=0)) == len(once)
+    assert {tuple(v) for v in once} == {tuple(v) for v in places(every)}
+
+
+def test_half_a_vector_takes_nothing_from_the_main_reflections(monkeypatch):
+    """With a second vector (0 1/2 1/2) twice its satellite is a main reflection, and m = -1 is
+    m = 1 of another: each spot is measured once, and the main reflections and the satellites of
+    the first vector are what they are without it."""
+    scans, spots = three_parts(monkeypatch, (1, 0, 0))
+    q = [0, .3129, 0]
+    out = {}
+    for name, vectors in (("one", [q]), ("two", [q, [0, .5, .5]])):
+        *_, found, result, _, _ = integrate.process(list(scans), cell=NEARLY, q=vectors, order=2,
+                                                    dmin=1.0, parts=1, tell=lambda s: None)
+        out[name] = result
+        assert found.setting.q[0] == pytest.approx(q, abs=2e-3)
+    two = out["two"]
+    orders = {tuple(m) for m in two.H[:, 3:].tolist()}
+    assert {(0, 0), (1, 0), (-1, 0), (0, 1), (1, 1), (-1, -1)} <= orders
+    assert not orders & {(0, -1), (0, 2), (0, -2), (1, -1), (-1, 1), (1, 2), (2, 2)}
+    x = two.I / two.sigma
+    main = ~two.H[:, 3:].any(axis=1)
+    assert x[main].mean() > 20 and x[main].mean() > 2 * x[~main].mean()
+    for m in (0, 1):                                    # the same intensities as with one vector
+        a = {(*h[:3], h[3]): v for h, v, s in zip(out["one"].H.tolist(), out["one"].I,
+                                                  out["one"].scan) if abs(h[3]) == m}
+        pairs = np.array([(a[(*h[:3], h[3])], v) for h, v in zip(two.H.tolist(), two.I)
+                          if h[4] == 0 and (*h[:3], h[3]) in a])
+        assert len(pairs) > 100
+        assert np.median(pairs[:, 1] / np.maximum(pairs[:, 0], 1)) == pytest.approx(1, abs=.03)
+
+
+def test_a_faint_part_is_looked_for_before_more_vectors(monkeypatch):
+    """Parts of 9 and 5 % on weak images: the larger is found as a part, not as a second and
+    a third vector of the first; if the smallest still passes for a vector, that is said."""
+    scans, spots = three_parts(monkeypatch, (.86, .09, .05), satellites=.6, dose=.3)
+    _, found = integrate.orient(scans, spots, NEARLY)
+    s = found.setting
+    assert len(s.parts) >= 2 and s.q[0] == pytest.approx([0, .3129, 0], abs=2e-3)
+    assert found.limits[0] == 1 and len(s.q) <= 2
+    assert len(s.q) == 1 or "modulation vectors were found" in found.lines[-1] \
+        or "half a lattice vector" in found.lines[-1]
+
+
+def test_a_twin_with_strong_satellites_and_no_cell(monkeypatch):
+    """Parts of 25 and 15 %, satellites 0.6 of the main reflections, nothing given: the cell
+    is not the one three times as long that the satellites of all parts bend to fit. (With
+    other cells and more images this still goes wrong, and then it is said: see the checks.)"""
+    scans, spots = three_parts(monkeypatch, (.6, .25, .15), satellites=.6, count=25)
+    _, found = integrate.orient(scans, spots)
+    s = found.setting
+    assert sorted(s.cell[:3]) == pytest.approx(sorted(NEARLY[:3]), rel=2e-3)
+    assert len(s.q) == 1 and np.sort(abs(s.q[0]))[-1] == pytest.approx(.3129, abs=2e-3)
+    assert len(s.parts) == 3 and found.share > .95 and not found.lines
+
+
+def test_doubts_about_what_was_found():
+    """Vectors near a half, and more than one, are named; main reflections that are weaker than
+    the satellites too, and without intensity they are an error."""
+    assert integrate._doubts(np.array([[0, .3129, 0]])) == []
+    assert "q2 is close to half" in integrate._doubts(np.array([[0, .3129, 0], [0, .5, .477]]))[0]
+    assert integrate._doubts(np.array([[0, .31, 0], [.2, 0, .13]]))[0].startswith("2 modulation")
+    H = np.c_[np.zeros((40, 3), int), np.repeat([0, 1], 20)]
+    sigma = np.ones(40)
+
+    def result(main, satellites):
+        return integrate.Integrated(H, np.repeat([main, satellites], 20).astype(float), sigma,
+                                    *[None] * 8)
+    assert integrate.weak_main_reflections(result(30, 8)) == []
+    assert "weaker than the satellites" in integrate.weak_main_reflections(result(6, 8))[0]
+    with pytest.raises(ValueError, match="main reflections have no intensity"):
+        integrate.weak_main_reflections(result(.2, 8))
+    # a crystal without satellites has nothing to compare
+    plain = integrate.Integrated(H[:, :3], sigma, sigma, *[None] * 8)
+    assert integrate.weak_main_reflections(plain) == []
+

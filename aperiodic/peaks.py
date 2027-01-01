@@ -360,6 +360,26 @@ def orders(limits, mixed=None):
     return sorted(out, key=lambda m: (sum(map(abs, m)), sum(map(bool, m)), [-k for k in m]))
 
 
+def distinct(q, limits, allowed=None, within=2e-3):
+    """The satellite orders of both signs that have places of their own, the main reflections
+    first. With a vector that is a fraction of a lattice vector some orders lie where others do
+    (m = -1 on m = 1 for a half, m = 2 on a main reflection): of those the lowest stays.
+    `allowed` says which indices (3 + d of them) the centring leaves."""
+    q = np.reshape(q, (-1, 3))
+    out = []
+    for m in orders(limits):
+        for sign in (1, -1) if any(m) else (1,):
+            now = sign * np.array(m, int)
+            d = (now - np.array(out, int).reshape(len(out), len(q))) @ q
+            same = (abs(d - np.rint(d)) < within).all(axis=1)
+            if allowed is not None and same.any():
+                step = np.c_[np.rint(d), np.array(out, int).reshape(len(out), len(q)) - now]
+                same[same] = allowed(step[same].astype(int))
+            if not same.any():
+                out.append(tuple(int(k) for k in now))
+    return out
+
+
 def index(h, q, limits, within=WITHIN):
     """Which satellite each peak is: (whole indices n x (3+d), indexed or not). `h` are the
     indices on the cell; the satellite nearest to a peak wins, a lower order before a higher
