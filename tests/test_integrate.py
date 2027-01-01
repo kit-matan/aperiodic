@@ -500,16 +500,60 @@ def test_half_a_vector_takes_nothing_from_the_main_reflections(monkeypatch):
         assert np.median(pairs[:, 1] / np.maximum(pairs[:, 0], 1)) == pytest.approx(1, abs=.03)
 
 
-def test_a_faint_part_is_looked_for_before_more_vectors(monkeypatch):
-    """Parts of 9 and 5 % on weak images: the larger is found as a part, not as a second and
-    a third vector of the first; if the smallest still passes for a vector, that is said."""
+@pytest.mark.parametrize("given", [True, False])
+def test_a_faint_part_is_no_second_vector(monkeypatch, given):
+    """Parts of 9 and 5 % on weak images. Half of the spots of such a part lie at half a lattice
+    vector of the first, and too few of them are bright for the search that tries every
+    direction: the part is found among the rotations of the lattice that has these points too,
+    and no second vector is left."""
     scans, spots = three_parts(monkeypatch, (.86, .09, .05), satellites=.6, dose=.3)
-    _, found = integrate.orient(scans, spots, NEARLY)
+    _, found = integrate.orient(scans, spots, NEARLY if given else None)
     s = found.setting
-    assert len(s.parts) >= 2 and s.q[0] == pytest.approx([0, .3129, 0], abs=2e-3)
-    assert found.limits[0] == 1 and len(s.q) <= 2
-    assert len(s.q) == 1 or "modulation vectors were found" in found.lines[-1] \
-        or "half a lattice vector" in found.lines[-1]
+    assert len(s.parts) == 3 and len(s.q) == 1 and found.limits == [1] and not found.lines
+    assert sorted(s.cell[:3]) == pytest.approx(sorted(NEARLY[:3]), rel=2e-3)
+    assert np.sort(abs(s.q[0]))[-1] == pytest.approx(.3129, abs=2e-3)
+    # the two are turned by 120 degrees against the first and against each other (without the
+    # cell beta comes out as 90 on these weak images, and then 60 degrees are the same)
+    ways = domains.symmetries(s.UB)
+    for a, b in ((0, 1), (0, 2), (1, 2)):
+        assert min(abs(domains.apart(s.parts[a], s.parts[b], ways) - v) for v in (60, 120)) < .7
+
+
+def test_a_part_on_the_lattice_with_halves():
+    """`domains.through` against a rotation that was drawn: twelve points of a lattice turned by
+    119.4 degrees about a*, among 400 points at random, are enough; points at random alone give
+    nothing, and neither does a turn that is known already."""
+    rng = np.random.default_rng(5)
+    UB = integrate.b_matrix(NEARLY)
+    R = turn(UB[:, 0] / np.linalg.norm(UB[:, 0]), 119.4)
+    grid = np.array(np.meshgrid(*[np.arange(-5, 6)] * 3, indexing="ij")).reshape(3, -1).T
+    grid = grid[grid.any(axis=1)]
+    own = grid[rng.choice(len(grid), 12, False)] @ UB.T @ R.T
+    own += rng.normal(0, .0008, own.shape)
+    noise = rng.uniform(-.8, .8, (400, 3))
+    x = np.r_[own, noise]
+    I = np.r_[np.full(12, 50.), rng.uniform(5, 100, 400)]
+    finer = integrate._with(UB, [[0, .5, .5]])
+    everything = lambda h: np.ones(len(h), bool)
+    out = domains.through(x, I, UB, [finer], everything, np.eye(3)[None])
+    assert out is not None and out[1][:12].all()
+    # beta is 90.18: half a turn about a more is a lattice that twelve points do not tell apart
+    assert domains.apart(out[0], R, domains.symmetries(UB, .01)) < .3
+    assert domains.through(noise, I[12:], UB, [finer], everything, np.eye(3)[None]) is None
+    assert domains.through(x, I, UB, [finer], everything, np.array([np.eye(3), R])) is None
+
+
+def test_a_vector_that_is_a_half_within_its_error():
+    """A vector that was found is (0 1/2 1/2) only within its error: twice it is still counted
+    as the main reflection it falls on, and m = -1 as m = 1, as for the exact half."""
+    from aperiodic import peaks
+    exact = peaks.distinct(np.array([[0, .3129, 0], [0, .5, .5]]), [1, 3])
+    found = peaks.distinct(np.array([[0, .3129, 0], [-.004, .5, .497]]), [1, 3])
+    assert found == exact
+    assert not {(0, 2), (0, -2), (0, -1), (0, 3), (1, 2)} & set(exact)
+    assert {(0, 0), (1, 0), (-1, 0), (0, 1), (1, 1), (-1, -1)} <= set(exact)
+    # a vector well away from a half keeps all its orders
+    assert len(peaks.distinct(np.array([[0, .3129, 0], [0, .46, .5]]), [1, 2])) == 15
 
 
 def test_a_twin_with_strong_satellites_and_no_cell(monkeypatch):
@@ -538,8 +582,10 @@ def test_doubts_about_what_was_found():
                                     *[None] * 8)
     assert integrate.weak_main_reflections(result(30, 8)) == []
     assert "weaker than the satellites" in integrate.weak_main_reflections(result(6, 8))[0]
-    with pytest.raises(ValueError, match="main reflections have no intensity"):
-        integrate.weak_main_reflections(result(.2, 8))
+    for satellites in (8, .6):                          # however weak the satellites are
+        with pytest.raises(ValueError, match="main reflections have no intensity"):
+            integrate.weak_main_reflections(result(.2, satellites))
+    assert integrate.weak_main_reflections(result(.6, .2)) == []    # weak images, no more
     # a crystal without satellites has nothing to compare
     plain = integrate.Integrated(H[:, :3], sigma, sigma, *[None] * 8)
     assert integrate.weak_main_reflections(plain) == []
