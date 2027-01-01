@@ -2427,15 +2427,18 @@ def averaged(H, I, sigma):
 def symmetry_of(found, result, shares=(1.0,)):
     """The operations for `scale`, rotations of the intensities and the lattice's centring, and
     lines that tell which rotations of the lattice they obey.
-    `shares` are those of the parts of a twin, whose spots count if they belong to one alone."""
+    `shares` are those of the parts of a twin, whose spots count if they belong to one alone, and
+    to a part with at least half the share of the largest: what a neighbour leaks into a small
+    part is large beside its own intensity, and looks like a symmetry that is broken."""
     from .cell import Cell
     from .solve import diffraction_groups, lattice_rotations
     from .symmetry import Operation
     q = found.setting.q
     H, I, sigma, made = result.H, result.I, result.sigma, result.components
     if made is not None:
-        one = np.bincount(made.spot, minlength=len(I))[made.spot] == 1
-        spot, size = made.spot[one], np.asarray(shares)[made.domain[one] - 1]
+        size = np.asarray(shares)[made.domain - 1]
+        one = (np.bincount(made.spot, minlength=len(I))[made.spot] == 1) & (size >= max(shares) / 2)
+        spot, size = made.spot[one], size[one]
         H, I, sigma = made.H[one], I[spot] / size, sigma[spot] / size
     H, I = averaged(H, I, sigma)
     n = H.shape[1]
@@ -2460,6 +2463,10 @@ def symmetry_of(found, result, shares=(1.0,)):
                      + ("" if m.tobytes() in held else "   not obeyed"))
     if len(lines) > 13:
         lines = lines[:1] + sorted(lines[1:], key=lambda x: x.endswith("obeyed"))[:12]
+    large = [str(k + 1) for k, v in enumerate(shares) if v >= max(shares) / 2]
+    if made is not None and len(large) < len(shares):
+        lines.append(f"  told by the spots of part{'s' * (len(large) > 1)} {', '.join(large)}: "
+                     "the other parts are too small to tell")
     return [str(Operation(m, v % 1)) for v in shifts for m in groups[0]], lines
 
 
@@ -2472,6 +2479,16 @@ def summary(result, limits):
         g = order == m
         lines.append(f"{m:5d} {g.sum():10d} {len(np.unique(result.H[g], axis=0)):11d}"
                      f" {100 * (x[g] > 3).mean():11.1f} % {x[g].mean():14.1f}")
+    made = result.components
+    if made is not None and made.domain.max() > 1:
+        # a twin: the table takes all parts together, and the small ones make it look weak
+        alone = np.bincount(made.spot, minlength=len(x))[made.spot] == 1
+        lines.append("mean I / sigma of the spots of one part alone, by order")
+        for k in np.unique(made.domain):
+            g = alone & (made.domain == k)
+            own = abs(made.H[g][:, 3:]).max(axis=1) if len(limits) else np.zeros(g.sum(), int)
+            lines.append(f"  part {k}:" + "".join(f"   {m}: {x[made.spot[g]][own == m].mean():.1f}"
+                                                  for m in np.unique(own)))
     return lines
 
 

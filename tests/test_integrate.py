@@ -568,6 +568,46 @@ def test_a_twin_with_strong_satellites_and_no_cell(monkeypatch):
     assert len(s.parts) == 3 and found.share > .95 and not found.lines
 
 
+def test_symmetry_from_the_large_parts_of_a_twin():
+    """Drawn: intensities that obey 2/m, measured on a part of 85 % for seven reflections in
+    ten and on a part of 5 % for all, there off by a factor that scatters, as what a neighbour
+    leaks into a small part. The small part has no say: 2/m is found, and the rotations that
+    were not drawn are not."""
+    from types import SimpleNamespace
+    from aperiodic.data import Components
+    rng = np.random.default_rng(2)
+    H = np.array(np.meshgrid(*[np.arange(-5, 6)] * 3, indexing="ij")).reshape(3, -1).T
+    H = H[H.any(axis=1)]
+    drawn = 1000 * (1.2 + np.cos(1.1 * H[:, 0] + .7 * H[:, 2]) * np.cos(.9 * H[:, 1]))
+    large = rng.random(len(H)) < .7
+    I = np.r_[.85 * drawn[large] * rng.normal(1, .03, large.sum()),
+              .05 * drawn * np.exp(rng.normal(0, .7, len(H)))]
+    made = Components(np.arange(len(I)), np.r_[np.ones(large.sum(), int), np.full(len(H), 2)],
+                      np.r_[H[large], H])
+    result = integrate.Integrated(made.H, I, np.sqrt(I), *[None] * 4, made, *[None] * 3)
+    found = SimpleNamespace(setting=SimpleNamespace(cell=np.array([7.3, 6.1, 10.2, 90, 90, 90.]),
+                                                    q=np.zeros((0, 3))),
+                            rule=SimpleNamespace(vectors=[]))
+    operations, lines = integrate.symmetry_of(found, result, (.85, .05))
+    assert {v.replace(",+1", "") for v in operations} == {
+        "x1,x2,x3", "-x1,-x2,-x3", "-x1,x2,-x3", "x1,-x2,x3"}
+    told = {line.split()[0]: line for line in lines[1:]}
+    assert "not obeyed" not in told["-x,y,-z"] and float(told["-x,y,-z"].split()[2]) < .06
+    assert "not obeyed" in told["-x,-y,z"] and "not obeyed" in told["x,-y,-z"]
+    assert "part 1:" in lines[-1] and "too small" in lines[-1]
+    # the table of what was measured says how strong each part is by itself
+    result.H = made.H
+    table = integrate.summary(result, [])
+    ratio = [float(line.split()[-1]) for line in table if line.startswith("  part")]
+    assert len(ratio) == 2 and ratio[0] > 3 * ratio[1]
+    assert ratio[1] < float(table[1].split()[-1]) < ratio[0]
+    # parts of like size both count: the same intensities, drawn without the scatter
+    I = np.r_[.6 * drawn[large], .4 * drawn] * rng.normal(1, .03, len(I))
+    result = integrate.Integrated(made.H, I, np.sqrt(I), *[None] * 4, made, *[None] * 3)
+    again, lines = integrate.symmetry_of(found, result, (.6, .4))
+    assert set(again) == set(operations) and "too small" not in lines[-1]
+
+
 def test_doubts_about_what_was_found():
     """Vectors near a half, and more than one, are named; main reflections that are weaker than
     the satellites too, and without intensity they are an error."""

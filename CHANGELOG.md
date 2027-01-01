@@ -8,6 +8,9 @@ What a user notices. The numbers before 1.0 may still bring changes of the proje
   root of 3 and the parts are turned by 120 degrees. Before, a part of a few per cent could pass for a second modulation vector.
 - A vector that was found counts as half a lattice vector within its error, so that its double is the main reflection it falls on and takes nothing from it.
 - Main reflections without intensity, and weaker than the satellites, end `integrate` with an error, however weak the satellites are; before, weak satellites made it a warning only.
+- The symmetry of a twin's intensities is told by its large parts, those with at least half the share of the largest. Before, a part of a few per cent, whose
+  intensities carry what its neighbours leak into it, could make a true mirror or axis come out as "not obeyed". The line that follows the rotations says which parts were used.
+- The table of what `integrate` measured gives, for a twin, the mean I / sigma of each part's own spots by order: taken together, the small parts made a good crystal look weak.
 
 ## 0.91.0
 
