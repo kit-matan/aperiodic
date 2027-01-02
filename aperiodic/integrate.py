@@ -1733,8 +1733,10 @@ def _orient(scans, spots, cell, q, vectors, order, fixed_geometry, parts=1, begi
             use = clear
         return H, use
 
-    def look_for_parts(share):
-        """Further parts of the crystal, whose lattices hold what those known leave over."""
+    def look_for_parts(share, halves=None):
+        """Further parts of the crystal, whose lattices hold what those known leave over: any,
+        or those on a lattice that has the given halves of lattice vectors as well (a list of
+        vectors for each such lattice)."""
         nonlocal setting
         while len(setting.parts) < parts:
             before = setting
@@ -1743,16 +1745,22 @@ def _orient(scans, spots, cell, q, vectors, order, fixed_geometry, parts=1, begi
             rule = lattice_rule(np.concatenate([h[m & (n == 0), :3] for h, m, n
                                                 in zip(H, main, part)]))
             x = positions()
-            fair = [~p.edge & (p.I > 10 * p.sigma) for p in spots]
+            clear = 10 if halves is None else 5
+            fair = [~p.edge & (p.I > clear * p.sigma) for p in spots]
             left, I = (np.concatenate([y[f & ~t] for y, f, t in zip(v, fair, taken)])
                        for v in (x, [p.I for p in spots]))
             most = max(20, .03 * sum(f.sum() for f in fair))
-            new = domains.further(left, I, setting.UB, rule, setting.parts, most, share)
+            if halves is None:
+                new = domains.further(left, I, setting.UB, rule, setting.parts, most, share)
+            else:
+                new = domains.through(left, I, setting.UB, [_with(setting.UB, v) for v in halves],
+                                      rule, setting.parts)
             if new is None:
                 return
             setting = replace(setting, parts=np.concatenate([setting.parts, new[0][None]]))
             _, use, _ = refined(.05, 10, free)
-            if sum((u & (n == len(setting.parts) - 1)).sum() for u, n in zip(use, part)) < 20:
+            if sum((u & (n == len(setting.parts) - 1)).sum() for u, n in zip(use, part)) \
+                    < (20 if halves is None else 10):
                 setting = before
                 return
 
@@ -1897,6 +1905,14 @@ def _orient(scans, spots, cell, q, vectors, order, fixed_geometry, parts=1, begi
             setting = in_system(setting.UB @ np.linalg.inv(T).T, setting.system)
     elif vectors:
         found = vectors_found()
+        # spots at half a lattice vector are more often those of a twin than satellites: where
+        # the lattice with such points has a rotation of its own, a part turned so is tried first
+        near = [np.rint(2 * v.q) / 2 for v in found if abs(2 * v.q - np.rint(2 * v.q)).max() < .1]
+        if near and len(setting.parts) < parts:
+            have = len(setting.parts)
+            look_for_parts(0, [near])
+            if len(setting.parts) > have:
+                found = vectors_found()
         half = [v for v in found if abs(2 * v.q - np.rint(2 * v.q)).max() < .02]
         if half and cell is None:                       # a larger cell
             setting = in_system(_with(setting.UB, [np.rint(2 * v.q) / 2 for v in half]), "a")
@@ -1923,7 +1939,9 @@ def _orient(scans, spots, cell, q, vectors, order, fixed_geometry, parts=1, begi
                 setting, limits = replace(before, q=q1[None]), [n]
                 try:
                     refined(.04, 10, free + ("q",))
-                    look_for_parts(.1)
+                    look_for_parts(.05)
+                    if len(setting.parts) == have:      # one too faint for that: the twins that
+                        look_for_parts(0, HALVES)       # a lattice with halves allows
                 except (ValueError, np.linalg.LinAlgError):
                     continue
                 if len(setting.parts) > have:
@@ -1990,6 +2008,10 @@ def _orient(scans, spots, cell, q, vectors, order, fixed_geometry, parts=1, begi
         lines += _doubts(setting.q)
     return scans, Orientation(setting, H, good, limits, rule, end, fixed, lines, share,
                               part, shared, cell_esd, q_esd)
+
+
+# the halves of lattice vectors: each alone gives a lattice with twice as many points
+HALVES = [[np.array(v) / 2] for v in np.ndindex(2, 2, 2) if any(v)]
 
 
 def _doubts(q):
@@ -2405,15 +2427,18 @@ def averaged(H, I, sigma):
 def symmetry_of(found, result, shares=(1.0,)):
     """The operations for `scale`, rotations of the intensities and the lattice's centring, and
     lines that tell which rotations of the lattice they obey.
-    `shares` are those of the parts of a twin, whose spots count if they belong to one alone."""
+    `shares` are those of the parts of a twin, whose spots count if they belong to one alone, and
+    to a part with at least half the share of the largest: what a neighbour leaks into a small
+    part is large beside its own intensity, and looks like a symmetry that is broken."""
     from .cell import Cell
     from .solve import diffraction_groups, lattice_rotations
     from .symmetry import Operation
     q = found.setting.q
     H, I, sigma, made = result.H, result.I, result.sigma, result.components
     if made is not None:
-        one = np.bincount(made.spot, minlength=len(I))[made.spot] == 1
-        spot, size = made.spot[one], np.asarray(shares)[made.domain[one] - 1]
+        size = np.asarray(shares)[made.domain - 1]
+        one = (np.bincount(made.spot, minlength=len(I))[made.spot] == 1) & (size >= max(shares) / 2)
+        spot, size = made.spot[one], size[one]
         H, I, sigma = made.H[one], I[spot] / size, sigma[spot] / size
     H, I = averaged(H, I, sigma)
     n = H.shape[1]
@@ -2438,6 +2463,10 @@ def symmetry_of(found, result, shares=(1.0,)):
                      + ("" if m.tobytes() in held else "   not obeyed"))
     if len(lines) > 13:
         lines = lines[:1] + sorted(lines[1:], key=lambda x: x.endswith("obeyed"))[:12]
+    large = [str(k + 1) for k, v in enumerate(shares) if v >= max(shares) / 2]
+    if made is not None and len(large) < len(shares):
+        lines.append(f"  told by the spots of part{'s' * (len(large) > 1)} {', '.join(large)}: "
+                     "the other parts are too small to tell")
     return [str(Operation(m, v % 1)) for v in shifts for m in groups[0]], lines
 
 
@@ -2450,13 +2479,23 @@ def summary(result, limits):
         g = order == m
         lines.append(f"{m:5d} {g.sum():10d} {len(np.unique(result.H[g], axis=0)):11d}"
                      f" {100 * (x[g] > 3).mean():11.1f} % {x[g].mean():14.1f}")
+    made = result.components
+    if made is not None and made.domain.max() > 1:
+        # a twin: the table takes all parts together, and the small ones make it look weak
+        alone = np.bincount(made.spot, minlength=len(x))[made.spot] == 1
+        lines.append("mean I / sigma of the spots of one part alone, by order")
+        for k in np.unique(made.domain):
+            g = alone & (made.domain == k)
+            own = abs(made.H[g][:, 3:]).max(axis=1) if len(limits) else np.zeros(g.sum(), int)
+            lines.append(f"  part {k}:" + "".join(f"   {m}: {x[made.spot[g]][own == m].mean():.1f}"
+                                                  for m in np.unique(own)))
     return lines
 
 
 def weak_main_reflections(result):
     """Nothing if the main reflections are the strong ones, as they are in every modulated
     crystal. A line to say if the satellites are stronger, and an error if the main reflections
-    have no intensity at all: then the indices are not those of the crystal."""
+    have no intensity at all besides: then the indices are not those of the crystal."""
     if result.H.shape[1] == 3:
         return []
     main = ~result.H[:, 3:].any(axis=1)
@@ -2464,12 +2503,12 @@ def weak_main_reflections(result):
     if main.sum() < 10 or (~main).sum() < 10:
         return []
     a, b = x[main].mean(), x[~main].mean()
-    if a < 1 and b > 3:
+    if a < 1 and a < b:
         raise ValueError(
-            f"the main reflections have no intensity (mean I / sigma {a:.1f}) and the satellites "
-            f"have ({b:.1f}): the cell and the modulation vectors that were found are not those "
-            "of the crystal. Give the cell with --cell, and the vector with --q or the number of "
-            "vectors with --vectors")
+            f"the main reflections have no intensity (mean I / sigma {a:.1f}; the satellites "
+            f"{b:.1f}): the cell and the modulation vectors that were found are not those of the "
+            "crystal, and the intensities are of no use. Give the cell with --cell, and the "
+            "vector with --q or the number of vectors with --vectors")
     if a < b:
         return [f"the main reflections are weaker than the satellites (mean I / sigma {a:.1f} "
                 f"against {b:.1f}): the cell or the vectors may not be those of the crystal. Give "

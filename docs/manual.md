@@ -2273,6 +2273,10 @@ part 2: turned by 179.94 degrees about [1 0 0]; as rows of indices 1.000 -0.000 
 shares of the parts, from the spots of one alone: 0.796 0.204
 ```
 
+Which rotations of the lattice the intensities obey is told by the large parts, those with at least half the share of the largest: a small part's
+intensities carry what its neighbours leak into it, and that looks like a symmetry that is broken. The table of what was measured gives the mean
+I / sigma of each part's own spots besides, since all parts together look weaker than the largest one is.
+
 `scale` corrects such a table too, each part by itself if the beam does not light them alike while the crystal turns, and gives the corrected intensities as HKLF 5 data with the shares in `refine: twin: fractions`; `solve`
 and `refine` go on from there. `--domains 1` measures the largest part only, and `--domains 6` looks for more than four. The program does not see a twin whose lattices coincide
 altogether, since no spot is left over: that takes a law (see Twins).
@@ -2282,8 +2286,10 @@ If it goes wrong:
 - A known cell helps: `--cell`, and `--q` for the vectors. Give `--cell` also when satellites near simple fractions are taken for
   a larger cell, or `--vectors 0` when the crystal has none.
 - Read what it says about the vectors it found. A vector near half a lattice vector, or more than one vector, is more often a further part of a twin or a larger cell
-  than a modulation; then give `--cell`, `--q` or `--vectors 1`. In the table of orders the main reflections must be the strongest: if they are weaker than
-  the satellites it is said, and if they have no intensity at all the run ends with an error, since the cell and the vectors are then not those of the crystal.
+  than a modulation; then give `--cell`, `--q` or `--vectors 1`. A part of a twin that is turned so that its spots sit at half a lattice vector is looked for
+  before such a vector is kept, but one of a few per cent on weak images can still be missed. In the table of orders the main reflections must be the strongest:
+  if they are weaker than the satellites it is said, and if they have no intensity at all the run ends with an error, since the cell and the vectors are then
+  not those of the crystal.
 - `--mask` leaves out the shadow of the beam stop or of the cryostat; pixels that the file marks as useless are left out anyway.
 - Headers are often wrong. `--wavelength`, `--distance`, `--centre`, `--axis` and `--polarization` replace what they say. `--axis` is the
   direction of the axis of rotation in the axes of the header; for the short headers of Dectris and ADSC, which name none, y is up, the beam runs along -z

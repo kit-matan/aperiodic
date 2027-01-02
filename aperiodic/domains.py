@@ -128,6 +128,50 @@ def further(x, I, UB, allowed, known, least=20, share=.1, candidates=60000):
     return R, out
 
 
+def through(x, I, UB, finer, allowed, known, least=10, within=.04):
+    """The rotation R of one more part whose lattice, R UB h, lies on one of the lattices `finer`,
+    which have points between those of UB as well (halves of its vectors): (R, which of the
+    spots `x` it holds), or None. A twin by a rotation that the finer lattice has and the crystal's own lacks,
+    as 120 degrees where two axes are nearly as 1 to the root of 3, puts half of its spots there,
+    and these pass for satellites with half a lattice vector. Only such rotations are tried, so
+    that a part is found which is too faint for `further`: `least` spots well in place, and
+    eight times what chance puts there, are enough."""
+    x = np.asarray(x, float)
+    if len(x) < least:
+        return None
+    inverse, turns, own = np.linalg.inv(UB), symmetries(UB), symmetries(UB, within)
+    far = np.linalg.norm(x, axis=1)
+    order = np.lexsort((far, I < np.quantile(I, .6)))
+    x = x[order]
+    grid = np.array(np.meshgrid(*[np.arange(-4, 5)] * 3, indexing="ij")).reshape(3, -1).T
+    chance = (2 * CLOSE)**3 * allowed(grid).mean()
+    best, tried = None, []
+    for R in [R for lattice in finer for R in symmetries(lattice, within)]:
+        if apart(R, np.eye(3), own) < 1 or any(apart(R, S, turns) < 1 for S in tried):
+            continue
+        tried.append(R)
+        for part in (150, 400, 1000, len(x), len(x)):
+            some = x[:part]
+            n, ok = _whole(some, R, inverse, allowed)
+            if ok.sum() < 6:                        # the part's spots may not be the bright ones
+                continue
+            u, _, w = np.linalg.svd(some[ok].T @ (n[ok] @ UB.T))
+            R = u @ np.diag([1, 1, np.sign(np.linalg.det(u @ w))]) @ w
+        ok, close = (_whole(x, R, inverse, allowed, near)[1] for near in (NEAR, CLOSE))
+        # not a known part, nor one that differs from it by what the lattice nearly allows
+        if min(apart(R, S, own) for S in known) >= .4 and (best is None
+                                                          or close.sum() > best[2].sum()):
+            best = R, ok, close
+    if best is None:
+        return None
+    R, ok, close = best
+    if close.sum() < max(least, 8 * chance * len(x)) or close.sum() < ok.sum() / 2:
+        return None
+    out = np.zeros(len(x), bool)
+    out[order] = ok
+    return R, out
+
+
 def simplest(R, UB, turns=None):
     """(R turned by a symmetry of the lattice, words that describe it): half a turn about a short
     vector of the crystal or its reciprocal lattice if there is one, or else the smallest angle."""

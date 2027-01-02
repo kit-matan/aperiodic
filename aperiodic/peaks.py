@@ -360,10 +360,12 @@ def orders(limits, mixed=None):
     return sorted(out, key=lambda m: (sum(map(abs, m)), sum(map(bool, m)), [-k for k in m]))
 
 
-def distinct(q, limits, allowed=None, within=2e-3):
+def distinct(q, limits, allowed=None, within=.02):
     """The satellite orders of both signs that have places of their own, the main reflections
     first. With a vector that is a fraction of a lattice vector some orders lie where others do
-    (m = -1 on m = 1 for a half, m = 2 on a main reflection): of those the lowest stays.
+    (m = -1 on m = 1 for a half, m = 2 on a main reflection): of those the lowest stays. Places
+    closer than `within` of the lattice's steps count as one, since no detector tells them apart,
+    and a vector that was found is a half only within its error.
     `allowed` says which indices (3 + d of them) the centring leaves."""
     q = np.reshape(q, (-1, 3))
     out = []
